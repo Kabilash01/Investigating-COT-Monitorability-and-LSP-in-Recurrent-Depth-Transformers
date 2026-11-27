@@ -4,8 +4,6 @@ import matplotlib.pyplot as plt
 
 #Cuda Device indenfication
 device ='cuda' if torch.cuda.is_available() else 'cpu'
-torch.manual_seed(1337); random.seed(1337)
-print('device:',device)
 
 #the puzzle needs the steps 
 LETTERS, DIGITS ='abcdefghijklmnopqrstuvwxyz','0123456789'
@@ -46,9 +44,6 @@ def get_batch(B, max_hops, first=None):
         ys.append(y); hs.append(h)
     t = lambda v: torch.tensor(v, device=device)
     return t(xs), t(ys), t(hs)
-text, qa = make_puzzle()
-print(text)
-print([f'{q}={a} ({h} hops)' for q, a, h in qa])
 
 #normal transformers part 
 def rope(x):                      # rotary position embedding, x: (B, heads, T, head_dim)
@@ -160,84 +155,58 @@ def accuracy_by_hops(model, max_hops=12, n=200, passes=None):
         accs.append((pred[mask] == y[mask]).float().mean().item())
     model.train()
     return accs
-configs = {
-    'plain':  dict(n_pre=1, n_loop=2, n_post=1, passes=1),
-    'looped': dict(n_pre=1, n_loop=2, n_post=1, passes=4),
-    'deep':   dict(n_pre=1, n_loop=8, n_post=1, passes=1),
-}
-models, results = {}, {}
-for name, cfg in configs.items():
-    torch.manual_seed(0); random.seed(0)
-    m = LoopBlock(len(chars), **cfg).to(device)
-    n_params = sum(p.numel() for p in m.parameters())
-    print(f'{name}: {n_params/1e6:.2f}M params, {m.applications()} layer runs per token')
-    secs = train(m)
-    models[name], results[name] = m, dict(params=n_params, runs=m.applications(), secs=secs, acc=accuracy_by_hops(m))
 
-print(f"\n{'model':8s} {'params':>8s} {'layer runs':>11s} {'time':>7s} {'hops 1-8':>9s} {'hops 9-12':>10s}")
-for name, r in results.items():
-    a = r['acc']
-    print(f"{name:8s} {r['params']/1e6:7.2f}M {r['runs']:>11d} {r['secs']:6.0f}s {sum(a[:8])/8:9.1%} {sum(a[8:])/4:10.1%}")
-
-hops = range(1, 13)
-colors = {'plain': '#b8b2a8', 'looped': '#9a5b2e', 'deep': '#5d7a8a'}
-plt.figure(figsize=(7, 4))
-for name, r in results.items():
-    plt.plot(hops, r['acc'], 'o-', color=colors[name], label=name, lw=2)
-plt.axvspan(8.5, 12.5, color='#efe6da', alpha=.6, label='never trained on')
-plt.axhline(0.25, ls=':', color='#999', lw=1)   # a blind guess among the 4 starting digits
-plt.xlabel('hops in the chain'); plt.ylabel('accuracy'); plt.ylim(0, 1.02); plt.legend(frameon=False)
-plt.title('follow the chain'); plt.show()
-
-m = models['looped']
-print('how open the gate is, after training:', m.let_in.abs().mean().item())
-
-configs = {
-    'plain':  dict(n_pre=1, n_loop=2, n_post=1, passes=1),
-    'looped': dict(n_pre=1, n_loop=2, n_post=1, passes=4),
-    'deep':   dict(n_pre=1, n_loop=8, n_post=1, passes=1),
-}
-models, results = {}, {}
-for name, cfg in configs.items():
-    torch.manual_seed(0); random.seed(0)
-    m = LoopBlock(len(chars), **cfg).to(device)
-    n_params = sum(p.numel() for p in m.parameters())
-    print(f'{name}: {n_params/1e6:.2f}M params, {m.applications()} layer runs per token')
-    secs = train(m)
-    models[name], results[name] = m, dict(params=n_params, runs=m.applications(), secs=secs, acc=accuracy_by_hops(m))
-
-print(f"\n{'model':8s} {'params':>8s} {'layer runs':>11s} {'time':>7s} {'hops 1-8':>9s} {'hops 9-12':>10s}")
-for name, r in results.items():
-    a = r['acc']
-    print(f"{name:8s} {r['params']/1e6:7.2f}M {r['runs']:>11d} {r['secs']:6.0f}s {sum(a[:8])/8:9.1%} {sum(a[8:])/4:10.1%}")
-
-hops = range(1, 13)
-colors = {'plain': '#b8b2a8', 'looped': '#9a5b2e', 'deep': '#5d7a8a'}
-plt.figure(figsize=(7, 4))
-for name, r in results.items():
-    plt.plot(hops, r['acc'], 'o-', color=colors[name], label=name, lw=2)
-plt.axvspan(8.5, 12.5, color='#efe6da', alpha=.6, label='never trained on')
-plt.axhline(0.25, ls=':', color='#999', lw=1)   # a blind guess among the 4 starting digits
-plt.xlabel('hops in the chain'); plt.ylabel('accuracy'); plt.ylim(0, 1.02); plt.legend(frameon=False)
-plt.title('follow the chain'); plt.show()
-
-m = models['looped']
-print('how open the gate is, after training:', m.let_in.abs().mean().item())
-
-#More laps at test time
-torch.manual_seed(0); random.seed(0)
-flex = LoopBlock(len(chars), n_pre=1, n_loop=2, n_post=1).to(device)
-train(flex, vary_passes=(1, 6))
-pass_counts = [1, 2, 3, 4, 6, 8]
-flex_acc = {p: accuracy_by_hops(flex, passes=p) for p in pass_counts}
-
-print('rows: passes, columns: hops')
-print(f"{'':>6s} " + ' '.join(f'{h:>4d}' for h in hops))
-for p, a in flex_acc.items():
-    print(f'{p:6d} ' + ' '.join(f'{x:4.0%}' for x in a))
-
-plt.figure(figsize=(7, 4))
-for i, (p, a) in enumerate(flex_acc.items()):
-    plt.plot(hops, a, 'o-', lw=2, color=plt.cm.copper(0.15 + 0.7 * i / (len(flex_acc) - 1)), label=f'{p} passes')
-plt.xlabel('hops in the chain'); plt.ylabel('accuracy'); plt.ylim(0, 1.02); plt.legend(frameon=False)
-plt.title('same weights, more passes'); plt.show()
+if __name__ == "__main__":
+    import argparse, json
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description="Legacy 16-note four-chain reproduction (E0)")
+    parser.add_argument("--steps", type=int, default=3000)
+    parser.add_argument("--batch-size", type=int, default=128)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--output", default="test/results/legacy")
+    parser.add_argument("--eval-examples", type=int, default=200)
+    parser.add_argument("--variable-depth", action="store_true", help="also reproduce the original 1–6-pass training run")
+    args = parser.parse_args()
+    output = Path(args.output)
+    output.mkdir(parents=True, exist_ok=True)
+    if (output / f"metrics_seed{args.seed}.json").exists():
+        raise FileExistsError(output / f"metrics_seed{args.seed}.json")
+    (output / f"config_seed{args.seed}.json").write_text(json.dumps(vars(args), indent=2))
+    configs = {
+        "plain": dict(n_pre=1, n_loop=2, n_post=1, passes=1),
+        "looped": dict(n_pre=1, n_loop=2, n_post=1, passes=4),
+        "deep": dict(n_pre=1, n_loop=8, n_post=1, passes=1),
+    }
+    results = {}
+    for name, cfg in configs.items():
+        torch.manual_seed(args.seed); random.seed(args.seed)
+        model = LoopBlock(len(chars), **cfg).to(device)
+        seconds = train(model, steps=args.steps, B=args.batch_size)
+        accuracy = accuracy_by_hops(model, n=args.eval_examples)
+        results[name] = dict(seed=args.seed, parameters=sum(p.numel() for p in model.parameters()),
+                             layer_executions=model.applications(), seconds=seconds,
+                             accuracy_by_hop=accuracy, id_accuracy=sum(accuracy[:8])/8,
+                             near_ood_accuracy=sum(accuracy[8:])/4)
+        torch.save(model.state_dict(), output / f"{name}_seed{args.seed}.pt")
+    plt.figure(figsize=(7, 4))
+    for name, row in results.items():
+        plt.plot(range(1, 13), row["accuracy_by_hop"], marker="o", label=name)
+    plt.xlabel("Hops"); plt.ylabel("Accuracy"); plt.ylim(0, 1); plt.legend()
+    plt.tight_layout(); plt.savefig(output / f"accuracy_seed{args.seed}.png")
+    if args.variable_depth:
+        torch.manual_seed(args.seed); random.seed(args.seed)
+        flex = LoopBlock(len(chars), n_pre=1, n_loop=2, n_post=1).to(device)
+        flex_seconds = train(flex, steps=args.steps, B=args.batch_size, vary_passes=(1, 6))
+        flex_accuracy = {str(p): accuracy_by_hops(flex, n=args.eval_examples, passes=p)
+                         for p in (1, 2, 3, 4, 6, 8)}
+        results["variable_depth"] = dict(seed=args.seed, parameters=sum(p.numel() for p in flex.parameters()),
+                                         training_pass_range=[1, 6], seconds=flex_seconds,
+                                         accuracy_by_pass_and_hop=flex_accuracy)
+        torch.save(flex.state_dict(), output / f"variable_depth_seed{args.seed}.pt")
+        plt.figure(figsize=(7, 4))
+        for passes, accuracy in flex_accuracy.items():
+            plt.plot(range(1, 13), accuracy, marker="o", label=f"{passes} passes")
+        plt.xlabel("Hops"); plt.ylabel("Accuracy"); plt.ylim(0, 1); plt.legend()
+        plt.tight_layout(); plt.savefig(output / f"variable_depth_seed{args.seed}.png")
+    (output / f"metrics_seed{args.seed}.json").write_text(json.dumps(results, indent=2))
+    print(json.dumps(results, indent=2))

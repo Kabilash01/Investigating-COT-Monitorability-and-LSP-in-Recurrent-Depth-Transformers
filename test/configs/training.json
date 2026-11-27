@@ -1,0 +1,20 @@
+{
+  "batch_size": 128,
+  "microbatch_size": 32,
+  "steps": 10000,
+  "lr": 0.0006,
+  "weight_decay": 0.01,
+  "warmup_steps": 500,
+  "grad_clip": 1.0,
+  "eval_interval": 500,
+  "passes_min": 4,
+  "passes_max": 4,
+  "intermediate_supervision": false,
+  "curriculum": false,
+  "seed": 0,
+  "bf16": true,
+  "max_seconds": 0.0,
+  "max_train_flops": 0.0,
+  "regime": "fixed_context",
+  "queries": 1
+}

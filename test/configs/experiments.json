@@ -1,0 +1,8 @@
+{
+  "seeds": [0, 1, 2, 3, 4],
+  "stages": ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7"],
+  "learning_rates": [0.0003, 0.0006, 0.001],
+  "variable_depth_ranges": [[1, 4], [1, 6], [2, 8]],
+  "evaluation_pass_counts": [1, 2, 3, 4, 6, 8, 12, 16],
+  "minimum_queries_per_hop": 1000
+}

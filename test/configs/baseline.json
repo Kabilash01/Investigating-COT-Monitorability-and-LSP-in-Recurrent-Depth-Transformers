@@ -1,0 +1,13 @@
+{
+  "vocab": 143,
+  "d": 128,
+  "heads": 4,
+  "pre": 1,
+  "loop": 2,
+  "post": 1,
+  "passes": 4,
+  "recurrence": "original",
+  "input_scale": 1.0,
+  "learn_input_scale": false,
+  "step_scale": 0.0
+}
