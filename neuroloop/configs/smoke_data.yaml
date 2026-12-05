@@ -1,0 +1,21 @@
+# Tiny dataset for a CPU smoke test (seconds). Same design as the main data.
+seed: 0
+n_families: 8000
+out_dir: outputs/data/smoke
+splits:
+  train: 0.70
+  val: 0.08
+  probe_fit: 0.08
+  calib: 0.06
+  test: 0.08
+generator:
+  min_nodes: 4
+  max_nodes: 6
+  w_min: 1
+  w_max: 9
+  extra_edge_prob: 0.35
+  min_hops: 2
+  balance_hops: true
+diagnostics:
+  n: 300
+  base_split: val

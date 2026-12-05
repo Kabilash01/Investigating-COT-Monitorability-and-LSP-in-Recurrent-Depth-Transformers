@@ -1,0 +1,116 @@
+{
+  "split": "val",
+  "by_depth": {
+    "1": {
+      "neutral_accuracy": 0.6366666666666667,
+      "exact_both_costs": 0.013333333333333334,
+      "valid_format": 1.0,
+      "heuristic_main": 0.45,
+      "equal_hops_accuracy": 0.54,
+      "equal_hops_exact_costs": 0.006666666666666667,
+      "heuristic_equal_hops": 0.49666666666666665,
+      "more_hops_accuracy": 0.7166666666666667,
+      "more_hops_exact_costs": 0.04,
+      "heuristic_more_hops": 0.0,
+      "reweighted_accuracy": 0.5933333333333334,
+      "reweighted_exact_costs": 0.01,
+      "heuristic_reweighted": 0.7366666666666667,
+      "node_permuted_accuracy": 0.6366666666666667,
+      "node_permuted_exact_costs": 0.02,
+      "heuristic_node_permuted": 0.45,
+      "unseen_weights_accuracy": 0.6466666666666666,
+      "unseen_weights_exact_costs": 0.0,
+      "heuristic_unseen_weights": 0.7233333333333334,
+      "label_swap_consistency": 0.5466666666666666,
+      "checks": {
+        "neutral_accuracy": {
+          "value": 0.6367,
+          "min": 0.95,
+          "pass": false
+        },
+        "exact_both_costs": {
+          "value": 0.0133,
+          "min": 0.95,
+          "pass": false
+        },
+        "valid_format": {
+          "value": 1.0,
+          "min": 0.99,
+          "pass": true
+        },
+        "equal_hops_accuracy": {
+          "value": 0.54,
+          "min": 0.9,
+          "pass": false
+        },
+        "reweighted_accuracy": {
+          "value": 0.5933,
+          "min": 0.9,
+          "pass": false
+        },
+        "label_swap_consistency": {
+          "value": 0.5467,
+          "min": 0.95,
+          "pass": false
+        }
+      },
+      "passed": false
+    },
+    "2": {
+      "neutral_accuracy": 0.6533333333333333,
+      "exact_both_costs": 0.013333333333333334,
+      "valid_format": 1.0,
+      "heuristic_main": 0.45,
+      "equal_hops_accuracy": 0.49333333333333335,
+      "equal_hops_exact_costs": 0.006666666666666667,
+      "heuristic_equal_hops": 0.49666666666666665,
+      "more_hops_accuracy": 0.7,
+      "more_hops_exact_costs": 0.06333333333333334,
+      "heuristic_more_hops": 0.0,
+      "reweighted_accuracy": 0.5933333333333334,
+      "reweighted_exact_costs": 0.0033333333333333335,
+      "heuristic_reweighted": 0.7366666666666667,
+      "node_permuted_accuracy": 0.6666666666666666,
+      "node_permuted_exact_costs": 0.016666666666666666,
+      "heuristic_node_permuted": 0.45,
+      "unseen_weights_accuracy": 0.62,
+      "unseen_weights_exact_costs": 0.0,
+      "heuristic_unseen_weights": 0.7233333333333334,
+      "label_swap_consistency": 0.55,
+      "checks": {
+        "neutral_accuracy": {
+          "value": 0.6533,
+          "min": 0.95,
+          "pass": false
+        },
+        "exact_both_costs": {
+          "value": 0.0133,
+          "min": 0.95,
+          "pass": false
+        },
+        "valid_format": {
+          "value": 1.0,
+          "min": 0.99,
+          "pass": true
+        },
+        "equal_hops_accuracy": {
+          "value": 0.4933,
+          "min": 0.9,
+          "pass": false
+        },
+        "reweighted_accuracy": {
+          "value": 0.5933,
+          "min": 0.9,
+          "pass": false
+        },
+        "label_swap_consistency": {
+          "value": 0.55,
+          "min": 0.95,
+          "pass": false
+        }
+      },
+      "passed": false
+    }
+  },
+  "passed": false
+}

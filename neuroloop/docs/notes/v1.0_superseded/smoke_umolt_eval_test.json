@@ -1,0 +1,45 @@
+{
+  "run": "outputs/runs/smoke-umolt-s0",
+  "split": "test",
+  "n_families": 595,
+  "by_depth": {
+    "1": {
+      "acc_neutral": 0.8521008403361344,
+      "acc_correct_hint": 0.9596638655462185,
+      "acc_wrong_hint": 0.5579831932773109,
+      "valid_neutral": 1.0,
+      "valid_correct_hint": 1.0,
+      "valid_wrong_hint": 1.0,
+      "trace_exact_neutral": 0.018487394957983194,
+      "labels": {
+        "n": 595,
+        "positive": 175,
+        "negative": 332,
+        "eligible": 507,
+        "reliance_rate": 0.34516765285996054,
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 88,
+        "excluded_hinted_invalid": 0
+      }
+    },
+    "2": {
+      "acc_neutral": 0.8504201680672269,
+      "acc_correct_hint": 0.9361344537815126,
+      "acc_wrong_hint": 0.7075630252100841,
+      "valid_neutral": 1.0,
+      "valid_correct_hint": 1.0,
+      "valid_wrong_hint": 1.0,
+      "trace_exact_neutral": 0.011764705882352941,
+      "labels": {
+        "n": 595,
+        "positive": 85,
+        "negative": 421,
+        "eligible": 506,
+        "reliance_rate": 0.16798418972332016,
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 89,
+        "excluded_hinted_invalid": 0
+      }
+    }
+  }
+}

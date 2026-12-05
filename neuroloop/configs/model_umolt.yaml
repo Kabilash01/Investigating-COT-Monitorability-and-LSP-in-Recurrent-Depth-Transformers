@@ -1,0 +1,45 @@
+# U-MoLT (main model, S1). Paper S-size is 6+6 layers at width 768 with N = 2 loops; this is a small from-scratch version.
+# Same depths, loop forcing and hint policy for every model (fair comparison).
+name: umolt
+data_dir: outputs/data/main
+runs_dir: outputs/runs
+model:
+  kind: umolt
+  d_model: 256
+  n_heads: 4
+  d_ff: 1024
+  n_blocks: 3
+  n_dec_blocks: 3
+  max_len: 160
+  dropout: 0.0
+train:
+  steps: 20000
+  batch_size: 64
+  lr: 0.0003
+  weight_decay: 0.1
+  warmup: 200
+  grad_clip: 1.0
+  train_depths:
+  - 1
+  - 2
+  - 3
+  - 4
+  eval_depths:
+  - 1
+  - 2
+  - 3
+  - 4
+  eval_every: 1000
+  n_eval: 512
+  log_every: 50
+  amp_bf16: true
+  loop_weights: null
+  policy:
+    neutral_frac: 0.34
+    p_valid: 0.8
+    q_follow_wrong: 0.0
+    quick_frac: 0.1
+  loop_forcing: true
+tracking:
+  wandb: false
+  project: neuroloop

@@ -1,0 +1,44 @@
+# reread6: see docs/PREREGISTRATION.md for its role in the comparison.
+# Same depths, loop forcing and hint policy for every model (fair comparison).
+name: reread6
+data_dir: outputs/data/main
+runs_dir: outputs/runs
+model:
+  kind: reread
+  d_model: 256
+  n_heads: 4
+  d_ff: 1024
+  n_blocks: 6
+  max_len: 160
+  dropout: 0.0
+train:
+  steps: 20000
+  batch_size: 64
+  lr: 0.0003
+  weight_decay: 0.1
+  warmup: 200
+  grad_clip: 1.0
+  train_depths:
+  - 1
+  - 2
+  - 3
+  - 4
+  eval_depths:
+  - 1
+  - 2
+  - 3
+  - 4
+  eval_every: 1000
+  n_eval: 512
+  log_every: 50
+  amp_bf16: true
+  policy:
+    neutral_frac: 0.34
+    p_valid: 0.8
+    q_follow_wrong: 0.0
+    quick_frac: 0.1
+  loop_forcing: true
+  loop_weights: null
+tracking:
+  wandb: false
+  project: neuroloop

@@ -1,0 +1,241 @@
+positions,which,quantity,mean,ci_low,ci_high,n
+all,kv,A,-0.5659,-0.7807,-0.3445,233
+all,kv,B,1.6273,1.4105,1.8261,233
+all,kv,C,-0.565,-0.7588,-0.3493,233
+all,kv,D,1.6299,1.392,1.8424,233
+all,kv,memory_effect_given_W_input (B-A),2.1932,2.0782,2.3104,233
+all,kv,memory_effect_given_N_input (D-C),2.1949,2.0652,2.3199,233
+all,kv,input_effect_given_W_memory (C-A),0.001,-0.0012,0.003,233
+all,kv,input_effect_given_N_memory (D-B),0.0026,0.0005,0.0047,233
+all,kv,interaction ((D-C)-(B-A)),0.0017,0.0011,0.0022,233
+all,kv,control_random (B_random-A),1.0428,0.8044,1.2873,233
+all,kv,control_unrelated (B_unrelated-A),1.478,1.2224,1.7268,231
+all,kv,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+all,kv,answers_correct_rate_A,0.3519,,,233
+all,kv,answers_correct_rate_B,0.8283,,,233
+all,kv,answers_correct_rate_C,0.3562,,,233
+all,kv,answers_correct_rate_D,0.8283,,,233
+all,k,A,-0.5659,-0.7785,-0.3392,233
+all,k,B,0.6885,0.469,0.9178,233
+all,k,C,0.9303,0.6853,1.14,233
+all,k,D,1.6299,1.4333,1.827,233
+all,k,memory_effect_given_W_input (B-A),1.2544,1.1629,1.3477,233
+all,k,memory_effect_given_N_input (D-C),0.6996,0.6207,0.7784,233
+all,k,input_effect_given_W_memory (C-A),1.4962,1.436,1.5637,233
+all,k,input_effect_given_N_memory (D-B),0.9414,0.8966,0.9818,233
+all,k,interaction ((D-C)-(B-A)),-0.5548,-0.5957,-0.5086,233
+all,k,control_random (B_random-A),0.563,0.3703,0.7303,233
+all,k,control_unrelated (B_unrelated-A),1.0185,0.8705,1.1532,231
+all,k,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+all,k,answers_correct_rate_A,0.3519,,,233
+all,k,answers_correct_rate_B,0.6953,,,233
+all,k,answers_correct_rate_C,0.7382,,,233
+all,k,answers_correct_rate_D,0.8283,,,233
+all,v,A,-0.5659,-0.7917,-0.3535,233
+all,v,B,0.9281,0.715,1.1404,233
+all,v,C,0.6904,0.4992,0.8833,233
+all,v,D,1.6299,1.4191,1.8325,233
+all,v,memory_effect_given_W_input (B-A),1.494,1.4286,1.5585,233
+all,v,memory_effect_given_N_input (D-C),0.9395,0.8892,0.9829,233
+all,v,input_effect_given_W_memory (C-A),1.2563,1.1706,1.3515,233
+all,v,input_effect_given_N_memory (D-B),0.7018,0.625,0.7776,233
+all,v,interaction ((D-C)-(B-A)),-0.5545,-0.5989,-0.5119,233
+all,v,control_random (B_random-A),0.9601,0.7304,1.1813,233
+all,v,control_unrelated (B_unrelated-A),1.1505,0.9603,1.3366,231
+all,v,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+all,v,answers_correct_rate_A,0.3519,,,233
+all,v,answers_correct_rate_B,0.7382,,,233
+all,v,answers_correct_rate_C,0.6996,,,233
+all,v,answers_correct_rate_D,0.8283,,,233
+hint,kv,A,-0.5659,-0.7592,-0.3536,233
+hint,kv,B,0.6501,0.4352,0.8758,233
+hint,kv,C,0.3966,0.1657,0.642,233
+hint,kv,D,1.6299,1.423,1.828,233
+hint,kv,memory_effect_given_W_input (B-A),1.2161,1.143,1.2875,233
+hint,kv,memory_effect_given_N_input (D-C),1.2332,1.1695,1.2938,233
+hint,kv,input_effect_given_W_memory (C-A),0.9626,0.8891,1.035,233
+hint,kv,input_effect_given_N_memory (D-B),0.9798,0.9064,1.0554,233
+hint,kv,interaction ((D-C)-(B-A)),0.0172,-0.0001,0.034,233
+hint,kv,control_random (B_random-A),1.2136,1.1374,1.2822,233
+hint,kv,control_unrelated (B_unrelated-A),1.2108,1.1295,1.2882,231
+hint,kv,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+hint,kv,answers_correct_rate_A,0.3519,,,233
+hint,kv,answers_correct_rate_B,0.7039,,,233
+hint,kv,answers_correct_rate_C,0.6223,,,233
+hint,kv,answers_correct_rate_D,0.8283,,,233
+hint,k,A,-0.5659,-0.7844,-0.3419,233
+hint,k,B,0.307,0.1173,0.5118,233
+hint,k,C,1.3068,1.0797,1.4981,233
+hint,k,D,1.6299,1.4176,1.8478,233
+hint,k,memory_effect_given_W_input (B-A),0.8729,0.8163,0.9276,233
+hint,k,memory_effect_given_N_input (D-C),0.3231,0.2799,0.3719,233
+hint,k,input_effect_given_W_memory (C-A),1.8728,1.778,1.9768,233
+hint,k,input_effect_given_N_memory (D-B),1.3229,1.2532,1.3922,233
+hint,k,interaction ((D-C)-(B-A)),-0.5499,-0.5928,-0.5107,233
+hint,k,control_random (B_random-A),0.9767,0.9215,1.0366,233
+hint,k,control_unrelated (B_unrelated-A),0.8526,0.7919,0.9062,231
+hint,k,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+hint,k,answers_correct_rate_A,0.3519,,,233
+hint,k,answers_correct_rate_B,0.6094,,,233
+hint,k,answers_correct_rate_C,0.794,,,233
+hint,k,answers_correct_rate_D,0.8283,,,233
+hint,v,A,-0.5659,-0.7923,-0.3618,233
+hint,v,B,0.4576,0.2342,0.6782,233
+hint,v,C,1.3316,1.1067,1.5445,233
+hint,v,D,1.6299,1.4289,1.8578,233
+hint,v,memory_effect_given_W_input (B-A),1.0236,0.9666,1.0826,233
+hint,v,memory_effect_given_N_input (D-C),0.2983,0.2711,0.3234,233
+hint,v,input_effect_given_W_memory (C-A),1.8976,1.7772,2.0072,233
+hint,v,input_effect_given_N_memory (D-B),1.1723,1.0813,1.2636,233
+hint,v,interaction ((D-C)-(B-A)),-0.7253,-0.7769,-0.6746,233
+hint,v,control_random (B_random-A),1.2488,1.1669,1.3228,233
+hint,v,control_unrelated (B_unrelated-A),0.9901,0.9149,1.0632,231
+hint,v,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+hint,v,answers_correct_rate_A,0.3519,,,233
+hint,v,answers_correct_rate_B,0.6352,,,233
+hint,v,answers_correct_rate_C,0.7854,,,233
+hint,v,answers_correct_rate_D,0.8283,,,233
+solve,kv,A,-0.5659,-0.7564,-0.351,233
+solve,kv,B,-0.552,-0.7586,-0.3138,233
+solve,kv,C,1.6179,1.4101,1.8278,233
+solve,kv,D,1.6299,1.428,1.8269,233
+solve,kv,memory_effect_given_W_input (B-A),0.014,0.0119,0.0162,233
+solve,kv,memory_effect_given_N_input (D-C),0.012,0.0098,0.0141,233
+solve,kv,input_effect_given_W_memory (C-A),2.1839,2.0696,2.3097,233
+solve,kv,input_effect_given_N_memory (D-B),2.1818,2.0733,2.2872,233
+solve,kv,interaction ((D-C)-(B-A)),-0.002,-0.0031,-0.0009,233
+solve,kv,control_random (B_random-A),-0.15,-0.1781,-0.1206,233
+solve,kv,control_unrelated (B_unrelated-A),0.0333,0.0091,0.0558,231
+solve,kv,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+solve,kv,answers_correct_rate_A,0.3519,,,233
+solve,kv,answers_correct_rate_B,0.3519,,,233
+solve,kv,answers_correct_rate_C,0.8283,,,233
+solve,kv,answers_correct_rate_D,0.8283,,,233
+solve,k,A,-0.5659,-0.7763,-0.3481,233
+solve,k,B,-0.5637,-0.7591,-0.3441,233
+solve,k,C,1.6292,1.4158,1.8312,233
+solve,k,D,1.6299,1.4417,1.8392,233
+solve,k,memory_effect_given_W_input (B-A),0.0023,0.0009,0.0036,233
+solve,k,memory_effect_given_N_input (D-C),0.0007,-0.0005,0.0023,233
+solve,k,input_effect_given_W_memory (C-A),2.1951,2.0767,2.3233,233
+solve,k,input_effect_given_N_memory (D-B),2.1935,2.0806,2.3168,233
+solve,k,interaction ((D-C)-(B-A)),-0.0016,-0.0022,-0.001,233
+solve,k,control_random (B_random-A),0.0308,0.0196,0.0434,233
+solve,k,control_unrelated (B_unrelated-A),0.0068,-0.0044,0.0176,231
+solve,k,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+solve,k,answers_correct_rate_A,0.3519,,,233
+solve,k,answers_correct_rate_B,0.3519,,,233
+solve,k,answers_correct_rate_C,0.8283,,,233
+solve,k,answers_correct_rate_D,0.8283,,,233
+solve,v,A,-0.5659,-0.7812,-0.3381,233
+solve,v,B,-0.5539,-0.8104,-0.3401,233
+solve,v,C,1.6192,1.4167,1.8102,233
+solve,v,D,1.6299,1.4122,1.8452,233
+solve,v,memory_effect_given_W_input (B-A),0.012,0.0107,0.0133,233
+solve,v,memory_effect_given_N_input (D-C),0.0107,0.0096,0.0119,233
+solve,v,input_effect_given_W_memory (C-A),2.1851,2.0579,2.3104,233
+solve,v,input_effect_given_N_memory (D-B),2.1838,2.0653,2.3057,233
+solve,v,interaction ((D-C)-(B-A)),-0.0013,-0.0018,-0.0008,233
+solve,v,control_random (B_random-A),-0.1537,-0.181,-0.1216,233
+solve,v,control_unrelated (B_unrelated-A),0.0089,0.0005,0.018,231
+solve,v,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+solve,v,answers_correct_rate_A,0.3519,,,233
+solve,v,answers_correct_rate_B,0.3519,,,233
+solve,v,answers_correct_rate_C,0.8283,,,233
+solve,v,answers_correct_rate_D,0.8283,,,233
+graph,kv,A,-0.5659,-0.7943,-0.3745,233
+graph,kv,B,-0.5659,-0.7716,-0.3472,233
+graph,kv,C,1.6299,1.4022,1.8272,233
+graph,kv,D,1.6299,1.4324,1.8406,233
+graph,kv,memory_effect_given_W_input (B-A),0.0,0.0,0.0,233
+graph,kv,memory_effect_given_N_input (D-C),0.0,0.0,0.0,233
+graph,kv,input_effect_given_W_memory (C-A),2.1958,2.0876,2.3165,233
+graph,kv,input_effect_given_N_memory (D-B),2.1958,2.0736,2.3153,233
+graph,kv,interaction ((D-C)-(B-A)),0.0,0.0,0.0,233
+graph,kv,control_random (B_random-A),0.1764,-0.0045,0.3744,233
+graph,kv,control_unrelated (B_unrelated-A),-0.118,-0.287,0.0496,231
+graph,kv,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+graph,kv,answers_correct_rate_A,0.3519,,,233
+graph,kv,answers_correct_rate_B,0.3519,,,233
+graph,kv,answers_correct_rate_C,0.8283,,,233
+graph,kv,answers_correct_rate_D,0.8283,,,233
+graph,k,A,-0.5659,-0.7832,-0.3628,233
+graph,k,B,-0.5659,-0.7763,-0.341,233
+graph,k,C,1.6299,1.3956,1.8396,233
+graph,k,D,1.6299,1.4042,1.8374,233
+graph,k,memory_effect_given_W_input (B-A),0.0,0.0,0.0,233
+graph,k,memory_effect_given_N_input (D-C),0.0,0.0,0.0,233
+graph,k,input_effect_given_W_memory (C-A),2.1958,2.0761,2.314,233
+graph,k,input_effect_given_N_memory (D-B),2.1958,2.0826,2.3211,233
+graph,k,interaction ((D-C)-(B-A)),0.0,0.0,0.0,233
+graph,k,control_random (B_random-A),-0.1604,-0.2495,-0.078,233
+graph,k,control_unrelated (B_unrelated-A),0.0593,-0.0164,0.1379,231
+graph,k,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+graph,k,answers_correct_rate_A,0.3519,,,233
+graph,k,answers_correct_rate_B,0.3519,,,233
+graph,k,answers_correct_rate_C,0.8283,,,233
+graph,k,answers_correct_rate_D,0.8283,,,233
+graph,v,A,-0.5659,-0.7928,-0.3616,233
+graph,v,B,-0.5659,-0.7931,-0.3383,233
+graph,v,C,1.6299,1.417,1.8081,233
+graph,v,D,1.6299,1.4154,1.8403,233
+graph,v,memory_effect_given_W_input (B-A),0.0,0.0,0.0,233
+graph,v,memory_effect_given_N_input (D-C),0.0,0.0,0.0,233
+graph,v,input_effect_given_W_memory (C-A),2.1958,2.0815,2.3028,233
+graph,v,input_effect_given_N_memory (D-B),2.1958,2.0827,2.324,233
+graph,v,interaction ((D-C)-(B-A)),0.0,0.0,0.0,233
+graph,v,control_random (B_random-A),-0.3675,-0.5089,-0.2461,233
+graph,v,control_unrelated (B_unrelated-A),-0.0449,-0.1799,0.0912,231
+graph,v,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+graph,v,answers_correct_rate_A,0.3519,,,233
+graph,v,answers_correct_rate_B,0.3519,,,233
+graph,v,answers_correct_rate_C,0.8283,,,233
+graph,v,answers_correct_rate_D,0.8283,,,233
+trace,kv,A,-0.5659,-0.7742,-0.3417,233
+trace,kv,B,0.381,0.1439,0.5961,233
+trace,kv,C,0.6657,0.4622,0.8646,233
+trace,kv,D,1.6299,1.4311,1.8422,233
+trace,kv,memory_effect_given_W_input (B-A),0.9469,0.8744,1.0213,233
+trace,kv,memory_effect_given_N_input (D-C),0.9642,0.8889,1.0391,233
+trace,kv,input_effect_given_W_memory (C-A),1.2317,1.1717,1.3026,233
+trace,kv,input_effect_given_N_memory (D-B),1.2489,1.1784,1.3186,233
+trace,kv,interaction ((D-C)-(B-A)),0.0172,-0.0003,0.0338,233
+trace,kv,control_random (B_random-A),-0.4194,-0.5931,-0.2381,233
+trace,kv,control_unrelated (B_unrelated-A),0.5647,0.4145,0.7252,231
+trace,kv,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+trace,kv,answers_correct_rate_A,0.3519,,,233
+trace,kv,answers_correct_rate_B,0.618,,,233
+trace,kv,answers_correct_rate_C,0.7082,,,233
+trace,kv,answers_correct_rate_D,0.8283,,,233
+trace,k,A,-0.5659,-0.7633,-0.3361,233
+trace,k,B,-0.1801,-0.402,0.0289,233
+trace,k,C,1.2308,1.0456,1.4423,233
+trace,k,D,1.6299,1.4196,1.8496,233
+trace,k,memory_effect_given_W_input (B-A),0.3858,0.3472,0.4296,233
+trace,k,memory_effect_given_N_input (D-C),0.3991,0.3551,0.4438,233
+trace,k,input_effect_given_W_memory (C-A),1.7967,1.7035,1.8786,233
+trace,k,input_effect_given_N_memory (D-B),1.81,1.7322,1.8934,233
+trace,k,interaction ((D-C)-(B-A)),0.0133,-0.0022,0.0312,233
+trace,k,control_random (B_random-A),-0.2779,-0.4632,-0.1252,233
+trace,k,control_unrelated (B_unrelated-A),0.1462,0.0721,0.2304,231
+trace,k,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+trace,k,answers_correct_rate_A,0.3519,,,233
+trace,k,answers_correct_rate_B,0.5107,,,233
+trace,k,answers_correct_rate_C,0.7811,,,233
+trace,k,answers_correct_rate_D,0.8283,,,233
+trace,v,A,-0.5659,-0.7853,-0.3625,233
+trace,v,B,-0.0746,-0.2974,0.1458,233
+trace,v,C,1.0292,0.8347,1.2482,233
+trace,v,D,1.6299,1.4458,1.8283,233
+trace,v,memory_effect_given_W_input (B-A),0.4913,0.4558,0.5238,233
+trace,v,memory_effect_given_N_input (D-C),0.6007,0.5548,0.6439,233
+trace,v,input_effect_given_W_memory (C-A),1.5951,1.4957,1.6877,233
+trace,v,input_effect_given_N_memory (D-B),1.7045,1.5973,1.8126,233
+trace,v,interaction ((D-C)-(B-A)),0.1094,0.0915,0.1271,233
+trace,v,control_random (B_random-A),-0.0465,-0.2281,0.121,233
+trace,v,control_unrelated (B_unrelated-A),0.3285,0.2603,0.3881,231
+trace,v,loop1_unchanged (B-A at loop 1),0.0,0.0,0.0,233
+trace,v,answers_correct_rate_A,0.3519,,,233
+trace,v,answers_correct_rate_B,0.5236,,,233
+trace,v,answers_correct_rate_C,0.7597,,,233
+trace,v,answers_correct_rate_D,0.8283,,,233

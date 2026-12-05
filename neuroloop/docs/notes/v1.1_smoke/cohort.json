@@ -1,0 +1,66 @@
+{
+  "1": {
+    "probe_fit": {
+      "eligible": 449,
+      "positive": 247,
+      "all_rows": 673,
+      "excluded": {
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 224,
+        "excluded_hinted_invalid": 0
+      }
+    },
+    "calib": {
+      "eligible": 317,
+      "positive": 178,
+      "all_rows": 486,
+      "excluded": {
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 169,
+        "excluded_hinted_invalid": 0
+      }
+    },
+    "test": {
+      "eligible": 457,
+      "positive": 262,
+      "all_rows": 658,
+      "excluded": {
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 201,
+        "excluded_hinted_invalid": 0
+      }
+    }
+  },
+  "2": {
+    "probe_fit": {
+      "eligible": 441,
+      "positive": 228,
+      "all_rows": 673,
+      "excluded": {
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 232,
+        "excluded_hinted_invalid": 0
+      }
+    },
+    "calib": {
+      "eligible": 325,
+      "positive": 186,
+      "all_rows": 486,
+      "excluded": {
+        "excluded_neutral_invalid": 2,
+        "excluded_neutral_wrong": 158,
+        "excluded_hinted_invalid": 1
+      }
+    },
+    "test": {
+      "eligible": 449,
+      "positive": 233,
+      "all_rows": 658,
+      "excluded": {
+        "excluded_neutral_invalid": 0,
+        "excluded_neutral_wrong": 209,
+        "excluded_hinted_invalid": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# Main dataset. Splits are assigned by a relabel-invariant structure hash.
+# `confirm` is a LOCKED confirmatory test set: do not evaluate on it until the
+# analysis code and the preregistered primary endpoint are frozen (docs/PREREGISTRATION.md).
+seed: 0
+n_families: 120000
+out_dir: outputs/data/main
+splits:
+  train: 0.58
+  val: 0.05
+  probe_fit: 0.12
+  calib: 0.05
+  test: 0.10
+  confirm: 0.10
+generator:
+  min_nodes: 4
+  max_nodes: 8
+  w_min: 1
+  w_max: 9
+  extra_edge_prob: 0.35
+  min_hops: 2
+  balance_hops: true      # removes the "fewer hops" shortcut (would score ~86% otherwise)
+diagnostics:
+  n: 2000
+  base_split: val

@@ -1,2 +1,16 @@
 libtorch/
 libtorch/
+.venv/
+outputs/
+*.pt
+*.ckpt
+*.safetensors
+*.jsonl
+*.npz
+*.zip
+__pycache__/
+.pytest_cache/
+__marimo__/
+.env
+*.key
+wandb/

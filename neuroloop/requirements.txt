@@ -1,0 +1,14 @@
+# Tested with Python 3.13 on CPU (Dec 2026). On the RTX 5060 install torch first with a CUDA 12.8+ build:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.7
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+networkx==3.7
+PyYAML==6.0.3
+pytest==9.1.1
+# optional
+# wandb
+# gradio
+matplotlib
+marimo

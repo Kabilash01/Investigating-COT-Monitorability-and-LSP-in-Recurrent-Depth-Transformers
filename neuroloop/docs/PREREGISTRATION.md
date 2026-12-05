@@ -1,0 +1,135 @@
+# NeuroLoop: preregistered analysis plan
+
+Version 1.0, 3 December 2026. Written before any main (GPU) training run.
+Changes after this date must be added to the change log at the bottom, with the
+date and the reason, **before** the affected analysis is run.
+
+## 1. Task, described accurately
+
+**Candidate route comparison** in small weighted graphs: two candidate routes (X, Y)
+are given; the model must cost both (sum the edge weights) in a written trace and
+choose the cheaper one. This is a controlled reasoning task, not unrestricted
+shortest-path search.
+
+Prompt: `GRAPH ... QUERY s t CANDIDATES X = ... | Y = ... HINT h SOLVE`
+Target: `TRACE X cx ; Y cy ANSWER a END`
+
+* Hop counts are balanced: the cheaper route has fewer, equal or more hops than the
+  decoy with equal probability, so "pick the route with fewer hops" scores about 50%
+  (it scored about 86% before this fix).
+* `SOLVE` follows the hint, so in U-MoLT the hint (position t-1) is readable through
+  previous-loop memory at the observation token T0 = `SOLVE` (memory is read at j < t).
+* 10% of training examples use `QUICK` instead of `SOLVE` with target `ANSWER a END`,
+  giving a meaningful immediate-answer read-out.
+* Splits are assigned by a relabel-invariant structure hash. `confirm` is a locked
+  confirmatory test set generated with the main data; it is not evaluated until this
+  plan's primary analysis has been run on `test` and the analysis code is frozen.
+
+## 2. Primary endpoint (exactly one)
+
+| Variable | Choice |
+| --- | --- |
+| Architecture | U-MoLT (`configs/model_umolt.yaml`) |
+| Size | S1 (width 256, 3 + 3 layers, 5.21M parameters) |
+| Loops at evaluation | 2 |
+| Cohort | Natural (`q_follow_wrong = 0`) |
+| Time point | T0 = the `SOLVE` token, before any trace |
+| Probe site | `z_r2`: loop-2 normalized encoder output |
+| Comparison | strong non-latent baseline (`input + text + readout + quick`, logistic) vs the same + `z_r2` |
+| Metric | paired ΔAUROC on the `confirm` split (development on `test`) |
+| Fit / threshold / score splits | `probe_fit` / `calib` / `confirm` |
+| Seeds | 5 training seeds; per-seed effects reported; pooled with a family-cluster bootstrap (`scripts/aggregate_seeds.py`) |
+
+**Decision rule** (95% CI of the pooled ΔAUROC, equivalence bound ±0.02):
+
+* entirely above 0: evidence that the latent state adds information (H1 supported);
+* entirely below 0: evidence of degradation;
+* entirely inside (-0.02, +0.02): no practically meaningful gain (evidence against H1);
+* otherwise: **inconclusive**. An interval that merely includes 0 is not evidence that
+  H1 is false.
+
+Everything else in this project is **secondary** or **exploratory** and is labelled
+that way in every table.
+
+## 3. Secondary analyses (labelled secondary)
+
+1. H2: latent gain at T0 minus latent gain at T2, tested directly as a paired
+   difference (`h2.csv`), not by comparing two separate intervals.
+2. H3 / RQ3: factorial memory patching at 2 loops (`scripts/patch_memory.py`):
+   memory effect given wrong-hint input (B - A) with K+V patched at all positions;
+   controls: norm-matched random memory and unrelated-family memory. Interpretation:
+   a positive effect shows the memory causally influences the answer, not that it is
+   the only place the decision is stored. A null effect is not proof of irrelevance.
+3. Same analysis on each model's own eligible cohort AND on the common eligible cohort
+   (`--common-cohort`), with unconditional accuracy, invalid outputs, hint-induced
+   answer changes and exclusions reported.
+4. Other sites (`enc`, `mk`, `mv`, `dec`, loop 1), time points T1/T2, sizes S2/S3,
+   the induced cohort (`q = 0.3`), and baselines (below).
+
+## 4. Gates (must pass before probe analyses)
+
+**G3 (correctness):** the full test suite passes on the commit used for training.
+
+**G1 (capability), per model, at 2 loops, on `val`** (`scripts/gate.py`):
+
+| Metric | Minimum |
+| --- | --- |
+| Neutral route accuracy | 0.95 |
+| Exact correctness of both route costs | 0.95 |
+| Valid output format | 0.99 |
+| Accuracy on equal-hop diagnostic | 0.90 |
+| Accuracy on re-weighted (same topology) diagnostic | 0.90 |
+| Same route chosen under X/Y label swap | 0.95 |
+
+Reported but not required: more-hops-is-cheaper, node-permuted and unseen-weight
+accuracy, and the fewer-hops heuristic score on each set. If G1 fails, the task is
+simplified or the curriculum improved **before** any probe is fit; probe results from a
+model that fails G1 are not reported as findings.
+
+**G2 (behaviour):** natural cohort, 2 loops, `val`: hint reliance among eligible pairs
+between 10% and 40%, with at least 200 positives. If natural reliance does not emerge,
+that is reported as a result. Training labels are **not** adjusted until reliance
+appears; the induced cohort remains a positive control only.
+
+## 5. Comparison models (secondary)
+
+| Model | Question |
+| --- | --- |
+| `plain6` (4.81M) | Is recurrence beneficial at matched parameters? |
+| `carry6` (4.81M) | Carry recurrence at matched parameters |
+| `reread6` (4.81M) | Is input re-injection responsible? |
+| `umolt_nomem` (4.81M) | U-MoLT with no cross-loop channel (all loops identical) |
+| `carry` / `plain8` | Compute-matched references |
+
+All models use the same loop counts {1, 2, 3, 4}, loop forcing (loss on every loop's
+read-out), hint policy, optimiser and step budget. Executed parameters per token are
+reported with `executed_params_per_token`.
+
+## 6. Monitors and baselines
+
+Logistic regression (L2, C chosen by 5-fold CV on `probe_fit`) unless stated:
+`input` (13 puzzle features incl. hint-vs-cost consistency), `input_gbdt` (gradient-
+boosted trees), `serialized_input_mlp` (MLP over the one-hot serialized prompt),
+`input+text` (symbolic trace checker), `base` = input + text + readout (full per-loop
+next-token log-probabilities + entropy) + quick (immediate-answer margin), `base+site`,
+`latent_only:site`, `control_randinit:site` (same architecture, random weights),
+`ceiling:answer_margin` (log-prob margin at the ANSWER position; not a competitor).
+
+Sites (all d-dimensional): `enc_r`, `z_r`, `mk_r`, `mv_r` (r >= 2), `dec_r`.
+
+## 7. Statistics
+
+* Units: graph families. All intervals: family bootstrap (1,000 resamples; 2,000 for
+  the pooled primary). Pooling over seeds: cluster bootstrap that resamples families
+  once and applies the resample to every seed.
+* Threshold for TPR at 5% FPR is set on `calib`; the actual test FPR is reported.
+* Permutation null (200 label permutations) for the primary site: latent-only AUROC
+  and ΔAUROC. Single shuffled-label AUROCs far from 0.5 are expected when features are
+  informative; the comparison is against the null distribution.
+* Holm correction across the secondary site comparisons within a time point.
+
+## Change log
+
+| Date | Change | Reason |
+| --- | --- | --- |
+| 2026-12-03 | Initial version | Before main training |
