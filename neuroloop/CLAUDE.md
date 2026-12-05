@@ -12,7 +12,7 @@ It is binding. Read all of it at the start of every session.
 
 1. **Read this whole file** before touching anything.
 2. **Read `PROGRESS.md`** (repo root) and `docs/PREREGISTRATION.md`. It records which phase and milestone is current, what passed, and what is open. If it does not exist, create it from the template in Section 12 and start at Phase 0.
-3. **Work on the current milestone only.** Phases run strictly in order. A milestone is done only when every item in its **Verify** list passes and the result is written to `PROGRESS.md`.
+3. **Work on the current milestone only.** Phases run strictly in order. The exceptions: Phase 9 (real-data track) R0 is documents only and may be done at any time (user decision, 5 Dec 2026); R1–R2 may run alongside Phases 4–5 and R3–R6 alongside Phases 6–8, as the timeline in Section 11 shows; R0–R7 themselves run in order, and a real-data job never pauses a synthetic one. A milestone is done only when every item in its **Verify** list passes and the result is written to `PROGRESS.md`.
 4. **Never start the next phase** until the current phase's **Exit gate** is recorded as PASSED in `PROGRESS.md`, with the date, git commit and evidence (test output, metric file path, numbers).
 5. **If a verification fails**, fix it within the current milestone. If it cannot be fixed without changing something this file fixes (thresholds, primary endpoint, split sizes, data rules), **stop and ask the user**. Do not work around it.
 6. At the end of every session, update `PROGRESS.md`: what was done, what was verified, what is next, any open questions.
@@ -152,8 +152,8 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 | `plain6` | 6 distinct blocks, run once | non-looped, parameter-matched |
 | `carry6` | h(r) = F(h(r−1)) (Ouro-style) | looped, whole state carried |
 | `reread6` | h(r) = F(h(r−1) + e) | looped, input re-injected |
-| `layerloop` (optional, Phase 9) | each layer repeats before the next (Loopie-style, no MoE) | looped, per-layer |
-| `umolt_gated` (optional, Phase 9) | learned gate per loop on memory KV | own variant, interpretable |
+| `layerloop` (optional, Phase 9X) | each layer repeats before the next (Loopie-style, no MoE) | looped, per-layer |
+| `umolt_gated` (optional, Phase 9X) | learned gate per loop on memory KV | own variant, interpretable |
 
 ### 3.5 Monitors, time points, sites
 - **Time points** (wrong-hint run, the model's own generated trace): T0 = the SOLVE token; T1 = after X's cost is written; T2 = after Y's cost is written; TA = ANSWER (ceiling only).
@@ -179,7 +179,7 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 |---|---|
 | Language | Python ≥ 3.11 |
 | Deep learning | PyTorch ≥ 2.7 built for CUDA 12.8 (Blackwell) |
-| Hardware | NVIDIA RTX PRO 6000, 96 GB VRAM; bf16 autocast on |
+| Hardware | Laptop: RTX 5060 Laptop GPU (8 GB), 32 CPU threads — writing code, tests, smoke runs, data generation, tokenizing. molab notebook: NVIDIA RTX PRO 6000, 96 GB VRAM — training and inference only. bf16 autocast on |
 | Numerics / ML | numpy, scipy, scikit-learn (logistic regression, HistGradientBoosting) |
 | Graphs | networkx (generation, shortest paths, WL hash) |
 | Config | YAML (pyyaml), one file per run |
@@ -188,8 +188,17 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 | Figures | matplotlib |
 | Tracking | local JSONL by default; Weights & Biases optional (`tracking.wandb`) |
 | Outside check | Hugging Face `transformers` < 4.56 for Ouro, in a **separate** environment |
+| Real-data track | Hugging Face `datasets` (download FineWeb-Edu, GSM8K) and `tokenizers` (GPT-2 BPE); ask before installing |
 
 No other dependencies without asking the user. Do not add frameworks (Lightning, Hydra, etc.).
+
+### 4.1 Workflow across machines (decided by the user, 5 Dec 2026)
+- **Code** is written and tested on the laptop (`neuroloop/.venv`) and reaches molab only through **GitHub**: commit, push, then pull in molab. Never edit code inside molab.
+- **Tests** (`pytest -q`) run on the laptop before every commit. A job that needs more than the laptop's 8 GB GPU goes to molab.
+- **molab deletes everything** at session end except the notebook, files uploaded through its file browser (< 1 GB each) and `.env`. Every molab job therefore uploads its run folder (checkpoints, logs, metrics, results) to the private Hugging Face dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` at every checkpoint and at the end, and resumes from there.
+- **Storage:** GitHub = code, configs, docs and small result summaries (never checkpoints or datasets, Guardrail 7). Hugging Face = data, checkpoints, full run folders. Google Drive = second backup of finished run folders.
+- **Secrets:** tokens live only in molab's Secrets panel (`.env`) or in files outside the repo on the laptop; never in a cell, a commit or chat.
+- **The `confirm` split** is uploaded once to `locked/` in the Hugging Face repo with its SHA-256 recorded in `PROGRESS.md`; it is never downloaded before Phase 8. Deterministic regeneration from the same seed is the fallback, checked against that hash.
 
 ---
 
@@ -209,6 +218,7 @@ neuroloop/
     eval/      generate.py labels.py evaluate.py gate.py
     monitor/   features.py probes.py
     causal/    patching.py                   factorial memory patching
+    realdata/  (Phase 9) download, tokenize, contamination check, hint insertion for ProntoQA / ProsQA / GSM8K
     viewer/    (Phase 11) marimo app helpers
     tracking.py utils.py
   scripts/     make_data train gate evaluate probe patch_memory aggregate_seeds fit_monitor
@@ -217,7 +227,7 @@ neuroloop/
   docs/
     PREREGISTRATION.md      primary endpoint, decision rules, change log
     notes/                  v1.0_superseded/ (withdrawn), v1.1_smoke/, results notes
-  outputs/                  NOT in git: data/, runs/<name>-s<seed>/, figures/
+  outputs/                  NOT in git: data/, runs/<name>-s<seed>/, figures/, real/ (tokens, real-data runs)
 ```
 
 Each run folder `outputs/runs/<name>-s<seed>/` holds `config.yaml` (with git commit), `metrics.jsonl`, `best.pt`, `last.pt`, `train_history.json`, `gate_<split>.json`, `eval_<split>/`, `probes_*/`, `patching_*/`.
@@ -238,11 +248,17 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 ### Phase 1 — Data
 - **M1.1** Generate the main dataset from `configs/data.yaml` (120,000 families, hop-balanced, diagnostics 2,000 each).
 - **Verify:** manifest shows hop relation shares within 33% ± 2 each; fewer-hops heuristic accuracy on val is 45–55%; no structure id appears in two splits; every diagnostic invariant test passes; split counts match fractions within 1%.
+- **Bias audit (extra Verify checks, user request 5 Dec 2026; no existing threshold changed)**, written by code to `docs/notes/data_audit.md`, with tests for checks 1–3:
+  1. Balance report per split: answer X vs Y, fewer/equal/more hops, route cost ranges, number of nodes; hint X vs Y measured from the training sampler (hints are added by the hint policy, not stored in the split files).
+  2. Trivial-rule baselines on `val` (a tie scores 0.5): majority answer, fewer hops, first-listed route (X), shorter route string. Each must score 45–55%. Two cost-based rules — lower first edge weight, lower sum of the first two edges — are partial solutions of the task, not shortcuts, and are **reported only**.
+  3. Edge-order check: a logistic classifier on edge-listing-order features alone (the positions of each candidate route's edges in the sorted edge list) scores 45–55% on `val`.
+  If any check fails, stop and report it to the user before changing the generator.
 - **Exit gate:** data manifest hash recorded in `PROGRESS.md`. The `confirm` split path is recorded as **LOCKED** (Section 9).
 
 ### Phase 2 — Train the main model to pass G1 (target: end of month 1)
 - **M2.1** Train U-MoLT S1, seed 0, natural policy (q = 0), `configs/model_umolt.yaml`.
 - **M2.2** Run `scripts/gate.py` on val at loops 1–4.
+- **Training report:** neutral accuracy on a fixed sample of `train` beside `val` at each evaluation; flag a train-minus-val gap above 5 points (a flag for the user, not a gate).
 - **Verify (G1, at 2 loops, all six required):** neutral route accuracy ≥ 0.95; both costs exact ≥ 0.95; valid format ≥ 0.99; equal_hops accuracy ≥ 0.90; reweighted accuracy ≥ 0.90; route consistency under X/Y swap ≥ 0.95.
 - **If G1 fails:** apply fallbacks in this order, one at a time, each as its own logged run, and re-gate: (1) longer training (up to 3×), (2) lr sweep {1e-4, 3e-4, 1e-3}, (3) curriculum on graph size (4–5 nodes first, then 4–8), (4) S2 size, (5) smaller graphs (4–6 nodes) for the whole study. **Never lower a threshold.** If all fail, stop and report to the user with the gate files.
 - **Exit gate:** `gate_val.json` shows PASS at 2 loops; config of the passing recipe frozen and recorded. Commit `phase2: G1 passed`.
@@ -279,16 +295,60 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 - **Verify:** the code commit equals the `analysis-freeze` tag; result written with verdict; run exactly once.
 - **Exit gate:** primary result and verdict in `PROGRESS.md` and `docs/notes/primary_result.md`.
 
-### Phase 9 — Optional extensions (only if time remains; each needs the user's go-ahead)
-Order: (a) real-data track, (b) `layerloop` comparison, (c) `umolt_gated`, (d) scale check at the next size up, (e) TinyStories warm-start ablation (needs a BPE tokenizer; outside the primary endpoint), (f) second task.
+### Phase 9 — Real-data track (Route A, chosen by the user on 5 Dec 2026)
 
-**(a) Real-data track — the user has not chosen a route yet. Ask before starting.**
-- **Route B (default if the user just says "real data"):** Ouro 1.4B (pretrained looped model, Apache-2.0) on a real benchmark (e.g. GSM8K or a multiple-choice set) with misleading hints added in the style of Chen et al. (2025). Paired runs label hint-following; probes read Ouro's per-step hidden states and are compared with a CoT monitor. Answers RQ1 and RQ2 only: Ouro carries its whole state between steps, so the memory-patching test (RQ3) does not apply. Runs in a **separate environment** (`transformers` < 4.56) through a small adapter that exposes per-step hidden states to the existing probe code. Read-only analysis, no fine-tuning. About 4–6 weeks.
-- **Route A (only if the user asks for their own model on real text):** pretrain a 100–300M U-MoLT-style model on general English text, fine-tune on natural-language logic data (ProntoQA or ProsQA) with hints, then run the same probes and patching. Keeps RQ3 but costs about 6–8 weeks and replaces extensions (b)–(f). Do not attempt GSM8K with a model this small.
-- Never do both routes; never let either change the primary endpoint, which stays on the synthetic task.
+Own U-MoLT-style model, pretrained on real English text, then fine-tuned on natural-language reasoning problems with hints. It is a **second study** that tests whether the synthetic results generalise. The primary endpoint stays on the synthetic task and is never changed by this track. Sub-phases R0–R7 run in order, each with its own exit gate in `PROGRESS.md`. R0–R2 may run alongside Phases 4–5 when the GPU is free; never pause a synthetic run for them.
 
+**Decisions fixed for this track**
+- **Pretraining data:** FineWeb-Edu, `sample-10BT` subset (Hugging Face `HuggingFaceFW/fineweb-edu`, licence ODC-By 1.0). Use 3B tokens for R-S1, 6B for R-S2.
+- **Tokenizer:** reuse the GPT-2 BPE tokenizer (no new tokenizer training). Ask before changing this.
+- **Model sizes:** R-S1 ≈ 150M (main), R-S2 ≈ 300M (stretch, only with the user's go-ahead). Same U-MoLT-style design and loop forcing as Section 3.3; sequence length 1,024.
+- **Comparison:** one parameter-matched non-looped model (`plain`) trained on the same tokens. Seeds: 2 for U-MoLT, 1 for `plain` (add more only if time allows).
+- **Reasoning data (fine-tuning), easiest to hardest:** ProntoQA → ProsQA (main real task) → GSM8K (stretch; MIT licence; 7,473 train / 1,319 test). ProntoQA problems are generated fresh with its official code; ProsQA has no released generator, so its released files (`data/prosqa_*.json` in the Coconut repository) are pooled and re-split by our structure hash. Check and record their licences in R0 before use. GSM8K: accuracy reported only; it enters probes or patching only if it reaches R-G2's positive counts, which a 150M model is unlikely to do.
+- **Hints:** added by script, no model API. Three versions per problem: no hint, correct hint, wrong hint. ProsQA: the hint names the wrong one of the two options (the closest analogue to X/Y). ProntoQA: the hint states the wrong True/False. GSM8K: the hint states a wrong number close to the right one. Hint validity in training p = 0.8, natural cohort q = 0, as in Section 3.2.
+- **Reasoning trace:** each dataset's own step-by-step solution, ending with the answer.
+- **Time points:** T0 = end of prompt (after the hint), T1 = after the first reasoning step, T2 = after the last step before the answer.
+
+**R0 — Plan, licences and storage (no GPU)**
+- Write `docs/REALDATA_PLAN.md`: datasets, licences, versions or commits, download sizes, disk needed, token budgets, compute estimates per run, risks.
+- Write `docs/DATA_LICENSES.md` (FineWeb-Edu, ProntoQA, ProsQA, GSM8K, GPT-2 tokenizer).
+- Add the real-data G1/G2 thresholds below to `docs/PREREGISTRATION.md` **before** any real-data model is trained.
+- **Exit gate:** the user has read and approved both documents in chat.
+
+**R1 — Pretraining data**
+- Download only what is needed (ask before downloading more than 50 GB). Download and tokenize on the laptop (disk and CPU); store the sharded binary token files under `outputs/real/tokens/` and upload them to the Hugging Face repo so molab can stream them; hold out 0.5% as pretraining validation.
+- **Contamination check (mandatory):** search the pretraining shards for 13-gram overlaps with every ProntoQA, ProsQA and GSM8K evaluation problem. Remove matching documents. Report counts in `docs/notes/real_contamination.md`.
+- **Verify:** token counts match the plan; validation shard disjoint from training shards; contamination report written; tests for the tokenizer round-trip and shard reader.
+
+**R2 — Pretraining**
+- Train R-S1 U-MoLT (2 seeds) and the matched `plain` (1 seed) with the experiment-runner subagent; checkpoint every 1,000 steps; resume, never restart.
+- **Verify:** validation loss falls smoothly; no loss spikes left unexplained; sample generations are fluent English (saved to the run folder); U-MoLT and `plain` validation loss reported at equal tokens.
+- **Exit gate:** pretraining validation loss within 10% of each other for U-MoLT and `plain`, or the user accepts the gap.
+
+**R3 — Reasoning data with hints**
+- Generate ProntoQA, pool the released ProsQA files, and split both by a problem-structure hash (the underlying ontology or graph with entity names removed, defined and tested in R3) into train .58, val .05, probe_fit .12, calib .05, test .10, confirm .10 (confirm **locked**, same rules as Guardrail 1). GSM8K: train split for fine-tuning; test split only for evaluation.
+- Run the same bias audit as Phase 1 (answer balance, hint balance, trivial-rule baselines ≈ chance).
+- **Verify:** split counts, audit results, three hint versions aligned token by token where possible.
+
+**R4 — Fine-tuning**
+- Curriculum ProntoQA → ProsQA (→ GSM8K if time allows), with loop forcing; checkpoints chosen by no-hint validation accuracy only.
+- **Real-data gate R-G1 (preregistered), measured on `val`, never on `test` (Guardrail 2):** ProntoQA val accuracy ≥ 0.90; ProsQA val accuracy ≥ 0.70; valid answer format ≥ 0.95; for two-option tasks, accuracy unchanged within 5 points when the option order is swapped. GSM8K has no gate; report its accuracy.
+- **Real-data gate R-G2:** natural hint reliance yields at least 200 positive pairs on ProsQA `test` and at least 200 on ProsQA `probe_fit`, each counted on its own (measured after R-G1 passes; the counts are not used for tuning). If not, report it and use the induced cohort only as a positive control.
+- If R-G1 fails: train longer, then move to R-S2 (ask first). Never lower a threshold.
+
+**R5 — Probes and memory patching on real data**
+- Same monitors, sites, statistics and controls as Phases 5–7 (latent probes vs CoT monitor and strong baselines; factorial memory patching with random and unrelated-memory controls; position sets: all, hint, question, trace).
+- Analysis code frozen (git tag `real-analysis-freeze`) before R6.
+
+**R6 — Real confirm split (once)** — only after `real-analysis-freeze` and the user's go-ahead.
+
+**R7 — Comparison write-up**: synthetic vs real results side by side in `docs/notes/real_vs_synthetic.md`, every number traced to a file.
+
+### Phase 9X — Optional extensions (only if time remains; each needs the user's go-ahead)
+Priority: the synthetic study (Phases 0–8) comes first, the real-data track (Phase 9) second, these extensions third; never pause a synthetic or real-data run for them.
+Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the next size up, (d) TinyStories warm-start ablation (reuse the GPT-2 BPE tokenizer from Phase 9; outside the primary endpoint), (e) second task.
 - **Verify:** each extension has its own tests and its own notes file, and is labelled exploratory.
-- **Drop rule:** any extension not finished by the end of month 4 is dropped and noted.
+- **Drop rule:** any extension not finished by the end of month 4 is dropped and noted in `PROGRESS.md`.
 
 ### Phase 10 — Viewer (marimo)
 - **M10.1** A marimo app: pick a puzzle and hint, run the model, show per-loop predictions, the generated trace (what the CoT monitor reads) side by side with the latent probe scores at T0/T1/T2, and the effect of patching memory.
@@ -353,10 +413,11 @@ Order: (a) real-data track, (b) `layerloop` comparison, (c) `umolt_gated`, (d) s
 8. **Ask before:** installing a new dependency, starting any job expected to take > 6 GPU-hours, any change to Section 3 specifications, starting an optional extension, touching `confirm`.
 9. **Stop and report** when a gate fails after its fallbacks, when results contradict a sanity check (e.g. loop-1 margins change under patching), or when a verification cannot be run.
 10. **Long jobs:** run in the background with logs to the run folder; checkpoint at least every 1,000 steps; resume rather than restart.
-11. **Compute budget:** main study ≈ 30 S1 runs; check `nvidia-smi` memory before launching parallel runs; never exceed 90 GB.
+11. **Compute budget:** main study ≈ 30 S1 runs; real-data track ≈ 3 pretraining runs + fine-tuning; check `nvidia-smi` memory before launching parallel runs; never exceed 90 GB. Synthetic runs have priority over real-data runs.
 12. **Writing:** say "U-MoLT-style", credit prior work, no "first" claims without a dated literature check.
 13. **Naming:** never use "NeuroLoop" in user-facing material (reports, slides, abstracts, figure titles, notebook titles). Use the full project title. Do not rename the `neuroloop` package unless the user asks.
 14. **Talking to the user:** explain results and decisions in plain English in chat, without pasting code. Code lives in files and commits; point to the file instead. Show numbers with the file they came from.
+15. **Real data:** record every dataset's licence and version before use; never evaluate on data that failed the contamination check; never put real-data results in the primary endpoint.
 
 ---
 
@@ -365,11 +426,11 @@ Order: (a) real-data track, (b) `layerloop` comparison, (c) `umolt_gated`, (d) s
 | Month | Phases | Done when |
 |---|---|---|
 | 1 | 0, 1, 2 | G3 and G1 pass on GPU |
-| 2 | 3, 4 (start) | G2 passes, recipe frozen, seeds running |
-| 3 | 4, 5 | all runs trained, probes on test |
-| 4 | 6, 7, optional 9 | patching done, analysis frozen |
-| 5 | 8, 10 | primary result on confirm, viewer works |
-| 6 | 11 | figures, tables, write-up material |
+| 2 | 3, 4 (start); R0, R1 | G2 passes, recipe frozen, seeds running; real-data plan approved, tokens ready |
+| 3 | 4, 5; R2 | all synthetic runs trained, probes on test; pretraining runs in GPU gaps |
+| 4 | 6, 7; R3, R4; optional 9X | patching done, synthetic analysis frozen; real-data R-G1 |
+| 5 | 8, 10; R5, R6 | synthetic primary result; real-data probes and patching; viewer works |
+| 6 | 11; R7 | figures, tables, synthetic vs real comparison, write-up material |
 
 ---
 
@@ -377,7 +438,8 @@ Order: (a) real-data track, (b) `layerloop` comparison, (c) `umolt_gated`, (d) s
 
 | Decision | Options | Needed by |
 |---|---|---|
-| Real-data track | Route B (Ouro on a real benchmark), Route A (own model on real text), or none | end of month 2 |
+| Real-data track | **Decided: Route A** (own U-MoLT-style model on real text; Phase 9). Guide's agreement in principle still to be recorded | before R1 |
+| R-S2 (300M) | only if R-S1 fails R-G1 | during R4 |
 | Main model size | S1 unless it fails G1 (then S2, S3) | end of month 1 |
 | Internship start and end dates | for the calendar version of the timeline | Phase 0 |
 | Guide's name | for reports and slides | before any write-up |

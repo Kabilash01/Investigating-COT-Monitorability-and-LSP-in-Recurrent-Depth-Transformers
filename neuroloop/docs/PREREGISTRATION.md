@@ -128,8 +128,32 @@ Sites (all d-dimensional): `enc_r`, `z_r`, `mk_r`, `mv_r` (r >= 2), `dec_r`.
   informative; the comparison is against the null distribution.
 * Holm correction across the secondary site comparisons within a time point.
 
+## 8. Real-data track gates (added 5 December 2026, before any real-data model is trained)
+
+The real-data track (CLAUDE.md Phase 9) is a separate, exploratory study. It never changes the primary endpoint above.
+
+**R-G1 (capability), measured on `val` only, never on `test`:**
+
+| Metric | Minimum |
+| --- | --- |
+| ProntoQA accuracy | 0.90 |
+| ProsQA accuracy | 0.70 |
+| Valid answer format | 0.95 |
+| Two-option tasks: accuracy change when the option order is swapped | at most 5 points |
+
+GSM8K has no gate; its accuracy is reported.
+
+**R-G2 (behaviour):** natural cohort (q = 0): at least 200 positive pairs on ProsQA `test` and at least 200 on ProsQA
+`probe_fit`, each counted on its own. If not reached, this is reported and the induced cohort is used only as a
+positive control.
+
 ## Change log
 
 | Date | Change | Reason |
 | --- | --- | --- |
 | 2026-12-03 | Initial version | Before main training |
+| 2026-12-05 | `confirm` lock in code: `check_confirm_lock` refuses the split in every script unless `--unlock-confirm`; fitting or calibrating on `confirm` is always refused | CLAUDE.md Guardrails 1–2; added in Phase 0 before any main data exists |
+| 2026-12-05 | Phase 1 data bias audit added as extra checks (no existing threshold changed): cost-free trivial rules (majority, fewer hops, first-listed, shorter route string) and an edge-order classifier must each score 45–55% on `val`, ties scored 0.5; the two cost-based rules are reported only | User request; written before the main dataset is generated |
+| 2026-12-05 | Phase 2 training report adds a train-vs-val neutral accuracy gap, flagged above 5 points (not a gate) | User request; before any main training |
+| 2026-12-05 | Real-data track (Route A, CLAUDE.md Phase 9) added as a separate study; it never changes this plan's primary endpoint | User decision |
+| 2026-12-05 | Section 8: real-data gates R-G1 (on `val`) and R-G2 | R0 of the real-data track; before any real-data training |
