@@ -15,7 +15,7 @@ from neuroloop.data.diagnostics import DIAGNOSTICS
 from neuroloop.data.graphs import Puzzle
 from neuroloop.eval.gate import INFORMATIONAL, gate_metrics
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import load_config, pick_device, read_jsonl, save_json
+from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, save_json
 
 
 def main() -> None:
@@ -25,7 +25,10 @@ def main() -> None:
     ap.add_argument("--depths", type=int, nargs="+", default=[2])
     ap.add_argument("--limit", type=int, default=2000)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--unlock-confirm", action="store_true",
+                    help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
     args = ap.parse_args()
+    check_confirm_lock(args.split, unlock_confirm=args.unlock_confirm)
 
     run = Path(args.run)
     cfg = load_config(run / "config.yaml")

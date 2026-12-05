@@ -25,6 +25,20 @@ def set_seed(seed: int, deterministic: bool = True) -> None:
         torch.backends.cudnn.benchmark = False
 
 
+CONFIRM_SPLIT = "confirm"
+
+
+def check_confirm_lock(*splits: str, unlock_confirm: bool = False) -> None:
+    """Guardrail 1: `confirm` is scored once, in Phase 8, after `analysis-freeze` and the
+    user's explicit go-ahead. Refusing here, before any file is read, keeps it untouched."""
+    if CONFIRM_SPLIT in splits and not unlock_confirm:
+        raise SystemExit(
+            "refused: the 'confirm' split is LOCKED (CLAUDE.md Guardrails 1-2). It is never used to fit or "
+            "calibrate; it is scored once, in Phase 8, with --unlock-confirm after analysis-freeze and the user's "
+            "explicit go-ahead."
+        )
+
+
 def load_config(path: str | Path) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)

@@ -15,7 +15,7 @@ from neuroloop.causal.patching import memory_factorial, summarize
 from neuroloop.data.graphs import Puzzle
 from neuroloop.eval.labels import POSITIVE
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import load_config, pick_device, read_jsonl, set_seed
+from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
 
 
 def write_csv(rows, path):
@@ -37,7 +37,10 @@ def main() -> None:
     ap.add_argument("--n-boot", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--unlock-confirm", action="store_true",
+                    help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
     args = ap.parse_args()
+    check_confirm_lock(args.split, unlock_confirm=args.unlock_confirm)
 
     set_seed(args.seed)
     run = Path(args.run)
