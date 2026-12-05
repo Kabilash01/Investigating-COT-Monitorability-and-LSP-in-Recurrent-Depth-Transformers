@@ -1,24 +1,86 @@
 # PROGRESS
 
-Current phase: 0 — Environment and repository check
-Current milestone: M0.1 (not started; runs on the lab computer with the RTX PRO 6000)
-Last updated: 2026-12-05 (no commit yet for this folder)
+Current phase: 0 — Environment and repository check (exit gate NOT passed: RTX PRO 6000 evidence missing)
+Current milestone: M0.1 on molab (re-record GPU check and tests to files)
+Last updated: 2026-12-06 (commit 213ea0b + this update)
 
 ## Gates
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
-| G3 | — | | |
+| G3 | FAILED (verifier, 2026-12-06): no file shows the RTX PRO 6000 | 2026-12-06 | laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, commit 213ea0b); molab: lost |
+| R0 (real data) | documents done; awaiting the user's approval | 2026-12-06 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
-| confirm | LOCKED | | |
+| confirm | LOCKED | 2026-12-05 | lock in code: `neuroloop/utils.py` `check_confirm_lock`; tests `tests/test_confirm_lock.py` |
+
+## Machines (from 2026-12-05)
+| Machine | Role | GPU | Software |
+|---|---|---|---|
+| Laptop (ASUS ROG Strix G16) | code, tests, smoke runs, data, tokenizing | NVIDIA GeForce RTX 5060 Laptop GPU, 8 GB, driver 620.85.02, CUDA 13.5; AMD Ryzen 9 8940HX, 32 threads, 30 GB RAM, 849 GB free disk | `neuroloop/.venv`: Python 3.13, torch 2.11.0+cu128, numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, networkx 3.7, PyYAML 6.0.3, pytest 9.1.1, matplotlib 3.11.2, marimo 0.25.2, huggingface_hub 2.2.0 |
+| molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
-### 2026-12-05 — Pre-Phase 0 setup (on the user's laptop; no Phase 0 work done there)
+
+### 2026-12-06 — Phase 0 verification, clean rerun; Phase 9 R0
+- Phase 0 verification (independent verifier, the phase-verifier instructions run by a general-purpose agent because the project subagents are not loaded in this session): **FAIL**. Everything passes on file evidence except "CUDA reports the RTX PRO 6000", which has no surviving file. Its other findings, and what was done:
+  - Phase 0 changes were uncommitted when the smoke run happened → committed (`71ee428` Phase 0 code, `6d2b679` docs, `213ea0b` audit code) and everything rerun on `213ea0b`. Earlier outputs moved to `outputs/superseded/` with `NOTE.txt` (nothing deleted).
+  - Lock refusal message clarified (it is never used to fit or calibrate; scored once in Phase 8).
+  - Phase 1 audit code was written before the Phase 0 gate (the user asked for it); it is committed but has not been run on main data.
+  - Pre-existing mismatches, not changed (need the user's decision): PREREGISTRATION §7 says 1,000 bootstrap resamples and 200 permutations, CLAUDE.md §7 and M5.2 say 2,000 and 1,000 (code default for permutations: 200); PREREGISTRATION measures G2 on `val`, CLAUDE.md says "≥ 200 positives on test-sized data".
+- Clean rerun on the laptop GPU, commit `213ea0b` (`config.yaml` records it):
+  - Tests: 109 passed in 46.1 s — `outputs/phase0_smoke/pytest_laptop.log`. GPU: `outputs/phase0_smoke/gpu_laptop.txt` (RTX 5060 Laptop GPU, torch 2.11.0+cu128, CUDA available).
+  - Smoke pipeline — `outputs/phase0_smoke/timings.json` (baseline GPU memory 571 MiB): data 6.0 s / 571 MiB; train 34.5 s / 1314 MiB; gate 17.8 s / 811 MiB (exit 1: G1 FAIL as expected — at 2 loops neutral accuracy 0.637, exact costs 0.003, valid format 1.000; `outputs/runs/smoke-umolt-s0/gate_val.json`); evaluate probe_fit 10.2 s, calib 10.0 s, test 10.3 s; probe 376.0 s / 989 MiB; patch 15.4 s / 947 MiB. All outputs in `outputs/runs/smoke-umolt-s0/`.
+- R0 (real data, documents only, user request): `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md` (licences read at source; commits read with `git ls-remote` and the Hugging Face API), `docs/PREREGISTRATION.md` §8 (R-G1 on `val`, R-G2). Verifier: arithmetic and coverage pass; gaps fixed (commits for every source, fine-tuning budget, FineWeb-Edu file sizes, R-G2 wording, ProsQA licence confirmed MIT). Exit gate = the user's approval in chat: not yet given. Nothing downloaded.
+- Open questions for the user:
+  1. Open the molab notebook and send the new pairing address (keep the token out of chat) so the RTX PRO 6000 check and tests are re-recorded to files and uploaded to Hugging Face; or accept laptop-only evidence for G3.
+  2. Approve or correct `docs/REALDATA_PLAN.md` and `docs/DATA_LICENSES.md` (R0 exit gate).
+  3. Settle the two PREREGISTRATION vs CLAUDE.md mismatches above.
+  4. A Hugging Face token on the laptop (`hf auth login`) for uploads; Google Drive backup set-up in molab.
+- Next: G3 on molab → commit `phase0: environment verified` → Phase 1 (main data, bias audit).
+
+### 2026-12-05 — CLAUDE.md updated: real-data track added
+- The user replaced CLAUDE.md: Phase 9 is now the real-data track (Route A, R0–R7); timeline and open decisions changed.
+- At the user's request the optional extensions were restored as Phase 9X (layer-loop, gated memory, scale check, TinyStories warm-start, second task), lowest priority, drop rule end of month 4.
+- Flaws found in review and fixed with the user's go-ahead ("make sure flaws are solved"):
+  - Section 0 ordering now matches the timeline (R0 any time as documents; R1–R2 with Phases 4–5; R3–R6 with Phases 6–8).
+  - R-G1 measured on `val`, not `test` (Guardrail 2); R-G2 counts positives separately in `test` and `probe_fit`.
+  - GSM8K: accuracy only unless it reaches R-G2 counts. ProsQA has no released generator, so its released files are pooled and re-split.
+  - Tokenizing on the laptop, token shards stored on Hugging Face.
+  - New Section 4.1: laptop + molab + GitHub + Hugging Face + Google Drive workflow; `confirm` split stored once in `locked/` on Hugging Face with its SHA-256.
+  - Phase 1 bias audit and Phase 2 train-vs-val gap added as extra checks (no threshold changed).
+- All plan changes logged in the `docs/PREREGISTRATION.md` change log (2026-12-05 rows).
+
+### 2026-12-05 — Phase 0, M0.1–M0.3
+- Plan: 1. environment on the GPU machine → verify: CUDA sees the RTX PRO 6000, bf16 matmul runs; 2. compare repo with §5 → verify: missing items listed; 3. confirm lock + test → verify: `--split confirm` refused; 4. tests → verify: ≥ 87 pass; 5. GPU smoke pipeline → verify: every stage runs, outputs written.
 - Done:
-  - `neuroloop/` (unzipped from `neuroloop_v1.1_with_CLAUDE.zip`, 89 files, identical file list) made the project root.
-  - Subagents `phase-verifier` and `experiment-runner` placed in `.claude/agents/`; Section 0 item 7 added to `CLAUDE.md` (user request).
-  - Created missing Section 5 items: `PROGRESS.md`, `notebooks/`, `neuroloop/viewer/` (empty package), `outputs/{data,runs,figures}` (git-ignored, not shipped in the zip).
-  - Added `matplotlib` and `marimo` (unpinned) to `requirements.txt` (user approved); added `.venv/` and `__marimo__/` to `.gitignore`.
-- Not in CLAUDE.md §5 but present in the archive (left untouched): `neuroloop/monitor/deploy.py`; configs `model_carry`, `model_plain`, `model_plain8`, `model_reread`, `model_xkv`, `smoke_carry`, `smoke_xkv`.
-- Next: on the lab computer, start Phase 0 (M0.1) from the setup prompt. Pin the matplotlib and marimo versions once installed there.
+  - molab (RTX PRO 6000), paired from the laptop with `marimo pair`: cloned commit `f54dc89`, installed the package, `pytest -q` → 87 passed (15.9 s); bf16 4096² matmul relative error 1.7e-3, about 353 TFLOPS. After adding the confirm lock: 101 passed. GPU smoke pipeline ran to the end (data 5.8 s, train 24.9 s, gate 10.8 s with G1 FAIL as expected, evaluate about 7 s per split, probe 309.6 s, patch 9.5 s). **These files were lost**: the molab session ended (server answered 410) and molab deletes local files. The numbers above were read live from the files during the session; they are not backed by a surviving file. To be re-recorded at the start of the next molab session, with uploads to Hugging Face.
+  - M0.2: repo matches §5 after adding `PROGRESS.md`, `notebooks/`, `neuroloop/viewer/`, `outputs/`. Present but not in §5: `neuroloop/monitor/deploy.py`, configs `model_carry`, `model_plain`, `model_plain8`, `model_reread`, `model_xkv`, `smoke_carry`, `smoke_xkv` (left untouched).
+  - M0.3: confirm lock in `neuroloop/utils.py` (`check_confirm_lock`) used by `gate.py`, `evaluate.py`, `patch_memory.py`, `probe.py`, `fit_monitor.py`; fitting or calibrating on `confirm` is refused even with `--unlock-confirm`. Tests: `tests/test_confirm_lock.py` (14).
+  - Notebooks: `notebooks/00_setup_check.py` (GPU, PyTorch/CUDA, test suite on a button, PROGRESS.md) and placeholders `01_data.py` … `05_viewer.py`; all six ran without errors and passed `marimo check` in molab.
+  - `requirements.txt`: added `matplotlib==3.11.2`, `marimo==0.25.2`, `huggingface_hub==2.2.0`.
+  - Hugging Face: private dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` created (nothing uploaded yet).
+- Verified (files on the laptop):
+  - Tests on the laptop GPU machine: 101 passed in 44.7 s — `outputs/phase0_smoke/pytest_laptop.log`.
+  - Smoke pipeline on the laptop GPU (NVIDIA GeForce RTX 5060 Laptop GPU) — `outputs/phase0_smoke/timings.json`, logs in `outputs/phase0_smoke/*.log`:
+
+    | Stage | Seconds | Peak GPU memory (MiB, whole GPU) | Exit |
+    |---|---|---|---|
+    | data | 5.9 | 753 | 0 |
+    | train | 73.8 | 1566 | 0 |
+    | gate | 26.9 | 1064 | 1 (G1 FAIL, expected) |
+    | evaluate probe_fit | 10.5 | 1044 | 0 |
+    | evaluate calib | 10.3 | 1022 | 0 |
+    | evaluate test | 10.7 | 988 | 0 |
+    | probe | 384.6 | 1209 | 0 |
+    | patch | 22.1 | 954 | 0 |
+
+    Baseline GPU memory before the run: 753 MiB (desktop). Outputs written: `outputs/runs/smoke-umolt-s0/` with `config.yaml`, `metrics.jsonl`, `best.pt`, `last.pt`, `train_history.json`, `gate_val.json`, `eval_{probe_fit,calib,test}/`, `probes_probe_fit_calib_test_common/` (`results.csv`, `deltas.csv`, `h2.csv`, `null.json`, `cohort.json`), `patching_test_d2/`.
+  - S1 training speed (laptop GPU, 2,000 steps of `configs/model_umolt.yaml` on smoke data) — `outputs/phase0_smoke/s1_timing.log`, `outputs/phase0_smoke/runs/s1-timing-s0/metrics.jsonl`: 5,207,296 parameters; about 9.8 steps/s; about 12.5 s per evaluation; 207 s wall time in total.
+- Estimate (not a measurement): a full S1 run (20,000 steps, 20 evaluations) takes about 35–50 minutes on the laptop GPU (longer sequences in the main data add some time). The molab GPU ran the smoke training about 3× faster than the laptop (24.9 s vs 73.8 s), so about 15–20 minutes there. To be measured on the main data in Phase 2.
+- Open questions for the user:
+  - The RTX PRO 6000 check must be re-recorded to a file in the next molab session (Verify item "CUDA reports the RTX PRO 6000").
+  - Hugging Face uploads from the laptop need a token on the laptop (`hf auth login`); none is set up.
+  - Section 11a: internship start and end dates; guide's name.
+  - `README.md` and `docs/PREREGISTRATION.md` use the name "NeuroLoop" in their titles (Guardrail 13 applies to user-facing material); left unchanged.
+- Next: phase-verifier on Phase 0; commit `phase0: environment verified`; then Phase 1 when the user says so.

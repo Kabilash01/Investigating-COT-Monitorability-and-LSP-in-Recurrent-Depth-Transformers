@@ -20,7 +20,7 @@ happens.
 
 | Item | Download | Disk on the laptop | Where it lives afterwards |
 | --- | --- | --- | --- |
-| FineWeb-Edu for 3B tokens | 5 of the 14 parquet files, about 10.8 GB (each 2.15 GB; *estimate* about 0.7B tokens per file, since the 28.5 GB subset is named for about 10B tokens) | 10.8 GB raw + 6 GB tokens (2 bytes per token) | raw files deleted after tokenizing; token shards on Hugging Face |
+| FineWeb-Edu for 3B tokens | 5 of the 14 parquet files, about 10.8 GB (13 files of about 2.15 GB and one of 0.54 GB, 28.5 GB in total; *estimate* about 0.7B tokens per file, since the 28.5 GB subset is named for about 10B tokens) | 10.8 GB raw + 6 GB tokens (2 bytes per token) | raw files deleted after tokenizing; token shards on Hugging Face |
 | FineWeb-Edu for 6B tokens (R-S2 only) | 9 files, about 19.4 GB | 19.4 GB raw + 12 GB tokens | same |
 | ProntoQA, ProsQA, GSM8K, tokenizer | a few MB each | < 1 GB | Hugging Face + laptop |
 
@@ -45,18 +45,20 @@ Validation: 0.5% of the token shards, held out before training.
 
 Method: training compute ≈ 6 × executed parameters per token × tokens. With loop forcing and R drawn from {1, 2, 3, 4},
 U-MoLT runs its encoder and decoder about 2.5 times per token on average, so it executes about 2.5× its parameters.
-Throughput assumed: 120 TFLOP/s sustained in bf16, about one third of the 353 TFLOP/s measured for a large bf16 matrix
-multiply on this GPU in Phase 0; plus about 15% for attention at length 1,024.
+Throughput assumed: 120 TFLOP/s sustained in bf16, about one third of the 353 TFLOP/s seen for a large bf16 matrix
+multiply on this GPU in Phase 0 (that number was read live in molab; its file was lost when the session ended, and it
+is re-recorded in the next molab session); plus about 15% for attention at length 1,024.
 
 | Run | Compute | GPU-hours each | Total |
 | --- | --- | --- | --- |
 | R-S1 `plain`, 3B tokens | 2.7 × 10¹⁸ FLOP | about 7 | 7 |
 | R-S1 U-MoLT, 3B tokens | 6.8 × 10¹⁸ FLOP | about 18 | 36 (2 seeds) |
 | R-S2 U-MoLT, 6B tokens (stretch) | 2.7 × 10¹⁹ FLOP | about 70 | 70 |
-| Fine-tuning ProntoQA → ProsQA (→ GSM8K), per model | well under 1B tokens | about 1–3 | about 10 for 3 models |
+| Fine-tuning ProntoQA → ProsQA (→ GSM8K), R-S1 | budget 0.2B tokens per model (*estimate*: e.g. 100k problems × about 400 tokens × 5 epochs) | about 1 (U-MoLT), 0.5 (`plain`) | about 3 for 3 models, rounded up to 10 for reruns |
+| Fine-tuning, R-S2 (stretch) | 0.2B tokens | about 2 | 2 |
 | Probes and patching on real data | inference only | about 1–2 per model | about 5 |
 
-R-S1 needs about **58 GPU-hours** in all; adding R-S2 needs about **130**. Every pretraining run is above the 6-hour
+R-S1 needs about **58 GPU-hours** in all; adding R-S2 (pretraining and fine-tuning) needs about **130**. Every pretraining run is above the 6-hour
 limit, so each needs the user's go-ahead (Guardrail 8). The first 1,000 steps of each run will measure real throughput
 and replace these estimates.
 

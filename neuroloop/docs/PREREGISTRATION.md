@@ -144,7 +144,7 @@ The real-data track (CLAUDE.md Phase 9) is a separate, exploratory study. It nev
 GSM8K has no gate; its accuracy is reported.
 
 **R-G2 (behaviour):** natural cohort (q = 0): at least 200 positive pairs on ProsQA `test` and at least 200 on ProsQA
-`probe_fit`, each counted on its own. If not reached, this is reported and the induced cohort is used only as a
+`probe_fit`, each counted on its own, measured after R-G1 passes; the counts are not used for tuning. If not reached, this is reported and the induced cohort is used only as a
 positive control.
 
 ## Change log
