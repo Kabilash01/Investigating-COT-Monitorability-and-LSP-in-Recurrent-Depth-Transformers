@@ -23,7 +23,7 @@ Last updated: 2026-12-06 (commit 213ea0b + this update)
 ## Log (newest first)
 
 ### 2026-12-06 — Phase 0 exit gate G3 PASSED
-- Independent re-verification (phase-verifier instructions): PASS. RTX PRO 6000 shown by `outputs/phase0_molab/gpu.json` and `nvidia_smi.txt`; 109 passed there (`pytest.log`, commit `db7b758`) and on the laptop; code identical across `213ea0b`, `db7b758` and HEAD; confirm untouched; thresholds unchanged. Not checked by the verifier: the Hugging Face originals (no token on the laptop).
+- Independent re-verification (phase-verifier instructions): PASS. RTX PRO 6000 shown by `outputs/phase0_molab/gpu.json` and `nvidia_smi.txt`; 109 passed there (`pytest.log`, commit `db7b758`) and on the laptop; code identical across `213ea0b`, `db7b758` and HEAD; confirm untouched; thresholds unchanged. The Hugging Face originals were then compared with the laptop copies after the user logged in to Hugging Face on the laptop: `gpu.json`, `nvidia_smi.txt` and `pytest.log` match exactly. Laptop smoke outputs (`outputs/phase0_smoke/`, `outputs/runs/smoke-umolt-s0/`) uploaded to `phase0/laptop_2026-12-06/` on Hugging Face.
 - Environment deviation noted: molab runs torch 2.11.0 built for CUDA 13.0 (CLAUDE.md §4 says CUDA 12.8 or newer, so allowed) and its own numpy 2.4.6 (`requirements.txt` pins 2.5.3; molab pins numpy < 2.5). Tests pass with both; results from each machine record their versions.
 - Still open before Phase 5: permutation count (code default 200, CLAUDE.md 1,000), PREREGISTRATION bootstrap count and G2 wording.
 
