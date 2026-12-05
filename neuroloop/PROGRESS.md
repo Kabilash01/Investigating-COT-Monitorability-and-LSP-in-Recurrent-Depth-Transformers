@@ -1,13 +1,13 @@
 # PROGRESS
 
-Current phase: 0 — Environment and repository check (exit gate NOT passed: RTX PRO 6000 evidence missing)
-Current milestone: M0.1 on molab (re-record GPU check and tests to files)
+Current phase: 1 — Data (not started; waiting for the user's go-ahead)
+Current milestone: M1.1
 Last updated: 2026-12-06 (commit 213ea0b + this update)
 
 ## Gates
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
-| G3 | FAILED (verifier, 2026-12-06): no file shows the RTX PRO 6000 | 2026-12-06 | laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, commit 213ea0b); molab: lost |
+| G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
 | R0 (real data) | documents done; awaiting the user's approval | 2026-12-06 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
 | G1 | — | | |
 | G2 | — | | |
@@ -21,6 +21,20 @@ Last updated: 2026-12-06 (commit 213ea0b + this update)
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-06 — Phase 0 exit gate G3 PASSED
+- Independent re-verification (phase-verifier instructions): PASS. RTX PRO 6000 shown by `outputs/phase0_molab/gpu.json` and `nvidia_smi.txt`; 109 passed there (`pytest.log`, commit `db7b758`) and on the laptop; code identical across `213ea0b`, `db7b758` and HEAD; confirm untouched; thresholds unchanged. Not checked by the verifier: the Hugging Face originals (no token on the laptop).
+- Environment deviation noted: molab runs torch 2.11.0 built for CUDA 13.0 (CLAUDE.md §4 says CUDA 12.8 or newer, so allowed) and its own numpy 2.4.6 (`requirements.txt` pins 2.5.3; molab pins numpy < 2.5). Tests pass with both; results from each machine record their versions.
+- Still open before Phase 5: permutation count (code default 200, CLAUDE.md 1,000), PREREGISTRATION bootstrap count and G2 wording.
+
+### 2026-12-06 — Phase 0, G3 evidence on the RTX PRO 6000
+- New molab session, paired from the laptop. The previous session's `/marimo/repo` survived only as source files (no `.git`, no outputs), confirming molab's storage policy; it was moved to `/marimo/repo_partial_old`.
+- GitHub push from the laptop failed (no credentials), so molab cloned GitHub (`f54dc89`) and fetched the four newer commits from a git bundle sent through the pairing connection; checked out `db7b758`; package installed with `--no-deps`.
+- Evidence written by code in `outputs/phase0_molab/` (molab), uploaded to the Hugging Face repo at `phase0/molab_2026-12-06/` (HF commit `6126733`), copy on the laptop in `outputs/phase0_molab/`:
+  - `nvidia_smi.txt`: NVIDIA RTX PRO 6000 Blackwell Server Edition, 97,887 MiB, driver 595.71.05, CUDA 13.2.
+  - `gpu.json`: commit `db7b758`; CUDA available; torch 2.11.0+cu130; bf16 4096² matmul relative error 1.66e-3, 350.0 TFLOP/s.
+  - `pytest.log`: 109 passed in 57.8 s, return code 0, commit `db7b758`.
+- A first attempt ran the tests inside a notebook cell and was interrupted when the pairing call timed out; the tests were rerun as a detached process (log above). Lesson for later phases: run long jobs detached, never inside a blocking cell call.
 
 ### 2026-12-06 — Phase 0 verification, clean rerun; Phase 9 R0
 - Phase 0 verification (independent verifier, the phase-verifier instructions run by a general-purpose agent because the project subagents are not loaded in this session): **FAIL**. Everything passes on file evidence except "CUDA reports the RTX PRO 6000", which has no surviving file. Its other findings, and what was done:
@@ -61,8 +75,8 @@ Last updated: 2026-12-06 (commit 213ea0b + this update)
   - `requirements.txt`: added `matplotlib==3.11.2`, `marimo==0.25.2`, `huggingface_hub==2.2.0`.
   - Hugging Face: private dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` created (nothing uploaded yet).
 - Verified (files on the laptop):
-  - Tests on the laptop GPU machine: 101 passed in 44.7 s — `outputs/phase0_smoke/pytest_laptop.log`.
-  - Smoke pipeline on the laptop GPU (NVIDIA GeForce RTX 5060 Laptop GPU) — `outputs/phase0_smoke/timings.json`, logs in `outputs/phase0_smoke/*.log`:
+  - Tests on the laptop GPU machine: 101 passed in 44.7 s — then in `outputs/phase0_smoke/pytest_laptop.log`, now `outputs/superseded/phase0_smoke_uncommitted_tree/pytest_laptop.log`.
+  - Smoke pipeline on the laptop GPU (NVIDIA GeForce RTX 5060 Laptop GPU), uncommitted tree, superseded 2026-12-06 — `outputs/superseded/phase0_smoke_uncommitted_tree/timings.json` and `*.log` there:
 
     | Stage | Seconds | Peak GPU memory (MiB, whole GPU) | Exit |
     |---|---|---|---|
@@ -75,8 +89,8 @@ Last updated: 2026-12-06 (commit 213ea0b + this update)
     | probe | 384.6 | 1209 | 0 |
     | patch | 22.1 | 954 | 0 |
 
-    Baseline GPU memory before the run: 753 MiB (desktop). Outputs written: `outputs/runs/smoke-umolt-s0/` with `config.yaml`, `metrics.jsonl`, `best.pt`, `last.pt`, `train_history.json`, `gate_val.json`, `eval_{probe_fit,calib,test}/`, `probes_probe_fit_calib_test_common/` (`results.csv`, `deltas.csv`, `h2.csv`, `null.json`, `cohort.json`), `patching_test_d2/`.
-  - S1 training speed (laptop GPU, 2,000 steps of `configs/model_umolt.yaml` on smoke data) — `outputs/phase0_smoke/s1_timing.log`, `outputs/phase0_smoke/runs/s1-timing-s0/metrics.jsonl`: 5,207,296 parameters; about 9.8 steps/s; about 12.5 s per evaluation; 207 s wall time in total.
+    Baseline GPU memory before the run: 753 MiB (desktop). Outputs written (now in `outputs/superseded/smoke-umolt-s0_uncommitted_tree/`): `config.yaml`, `metrics.jsonl`, `best.pt`, `last.pt`, `train_history.json`, `gate_val.json`, `eval_{probe_fit,calib,test}/`, `probes_probe_fit_calib_test_common/` (`results.csv`, `deltas.csv`, `h2.csv`, `null.json`, `cohort.json`), `patching_test_d2/`.
+  - S1 training speed (laptop GPU, 2,000 steps of `configs/model_umolt.yaml` on smoke data) — `outputs/superseded/phase0_smoke_uncommitted_tree/s1_timing.log`, `outputs/superseded/phase0_smoke_uncommitted_tree/runs/s1-timing-s0/metrics.jsonl` (moved 2026-12-06): 5,207,296 parameters; about 9.8 steps/s; about 12.5 s per evaluation; 207 s wall time in total.
 - Estimate (not a measurement): a full S1 run (20,000 steps, 20 evaluations) takes about 35–50 minutes on the laptop GPU (longer sequences in the main data add some time). The molab GPU ran the smoke training about 3× faster than the laptop (24.9 s vs 73.8 s), so about 15–20 minutes there. To be measured on the main data in Phase 2.
 - Open questions for the user:
   - The RTX PRO 6000 check must be re-recorded to a file in the next molab session (Verify item "CUDA reports the RTX PRO 6000").
