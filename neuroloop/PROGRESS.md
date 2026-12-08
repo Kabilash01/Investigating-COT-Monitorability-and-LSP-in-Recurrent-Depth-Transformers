@@ -8,7 +8,7 @@ Last updated: 2026-12-08
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
 | G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
-| R0 (real data) | documents done; awaiting the user's approval | 2026-12-06 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
+| R0 (real data) | documents written, but out of date after the 8 Dec CLAUDE.md (FineWeb vs FineWeb-Edu, 113M vs 150M): revise, then the user approves | 2026-12-06 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |

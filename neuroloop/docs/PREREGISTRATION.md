@@ -27,6 +27,8 @@ Target: `TRACE X cx ; Y cy ANSWER a END`
 
 ## 2. Primary endpoint (exactly one)
 
+> **Superseded on 8 Dec 2026 (see the change log).** The primary endpoint is now Reader A's `cmp` probe at T0, loop 2, `z_r2`, no-hint runs, trained minus random-init AUROC (CLAUDE.md Section 2). The table below is the former endpoint, kept for the record; it is now secondary analysis D1.
+
 | Variable | Choice |
 | --- | --- |
 | Architecture | U-MoLT (`configs/model_umolt.yaml`) |
@@ -157,4 +159,4 @@ positive control.
 | 2026-12-05 | Phase 2 training report adds a train-vs-val neutral accuracy gap, flagged above 5 points (not a gate) | User request; before any main training |
 | 2026-12-05 | Real-data track (Route A, CLAUDE.md Phase 9) added as a separate study; it never changes this plan's primary endpoint | User decision |
 | 2026-12-05 | Section 8: real-data gates R-G1 (on `val`) and R-G2 | R0 of the real-data track; before any real-data training |
-| 2026-12-08 | **Primary endpoint changed** to: Reader A's linear probe for `cmp` ("route X is cheaper") at T0 (SOLVE), loop 2, site `z_r2`, on no-hint runs; quantity = AUROC of the trained model minus AUROC of the same probe on a randomly initialised model of the same architecture (`control_randinit`), paired, family-cluster bootstrap over 5 seeds, on `confirm`, verdict rules as in Section 2. The former primary endpoint (`base+z_r2` vs `base` hint-following detection at T0) becomes secondary analysis D1. Sections 2–3 above still describe the former plan and are superseded by CLAUDE.md Sections 2, 3.7 and 7 where they differ | Refocus on the model's latent chain of thought (user decision). No GPU training has been run and no results have been seen; only CPU/GPU smoke runs of the tiny S0 model exist |
+| 2026-12-08 | **Primary endpoint changed** to: Reader A's linear probe for `cmp` ("route X is cheaper") at T0 (SOLVE), loop 2, site `z_r2`, on no-hint runs; quantity = AUROC of the trained model minus AUROC of the same probe on a randomly initialised model of the same architecture (`control_randinit`), paired, family-cluster bootstrap over 5 seeds, on `confirm`, verdict rules and equivalence bound ±0.02 unchanged (CLAUDE.md Section 7). The former primary endpoint (`base+z_r2` vs `base` hint-following detection at T0) becomes secondary analysis D1. Sections 2–3 above still describe the former plan and are superseded by CLAUDE.md Sections 2, 3.7 and 7 where they differ | Refocus on the model's latent chain of thought (user decision). No GPU training has been run and no results have been seen; only CPU/GPU smoke runs of the tiny S0 model exist |
