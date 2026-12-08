@@ -210,7 +210,7 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 |---|---|
 | Language | Python ≥ 3.11 |
 | Deep learning | PyTorch ≥ 2.7 built for CUDA 12.8 or newer (Blackwell); laptop torch 2.11.0+cu128, molab torch 2.11.0+cu130 |
-| Hardware | Laptop: RTX 5060 Laptop GPU (8 GB), 32 CPU threads — writing code, tests, smoke runs, data generation, tokenizing. molab notebook: NVIDIA RTX PRO 6000, 96 GB VRAM — training and inference only. bf16 autocast on |
+| Hardware | Laptop: RTX 5060 Laptop GPU (8 GB), 32 CPU threads — code, unit tests, tiny CPU/GPU smoke runs, git commits (and, until the user says otherwise, FineWeb tokenizing). Lab machine: NVIDIA RTX PRO 6000, 96 GB VRAM, used through a marimo (molab) notebook — all training, evaluation, hidden-state capture, readers, causal tests and statistics on real runs. bf16 autocast on |
 | Numerics / ML | numpy, scipy, scikit-learn (logistic regression, HistGradientBoosting) |
 | Graphs | networkx (generation, shortest paths, WL hash) |
 | Config | YAML (pyyaml), one file per run |
@@ -224,13 +224,17 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 
 No other dependencies without asking the user. Do not add frameworks (Lightning, Hydra, etc.).
 
-### 4.1 Workflow across machines (decided by the user, 5 Dec 2026)
-- **Code** is written and tested on the laptop (`neuroloop/.venv`) and reaches molab only through **GitHub**: commit, push, then pull in molab. Never edit code inside molab.
-- **Tests** (`pytest -q`) run on the laptop before every commit. A job that needs more than the laptop's 8 GB GPU goes to molab.
-- **molab keeps only source files** between sessions (notebook, other source files, files uploaded through its file browser under 1 GB each, `.env`); git history, data, checkpoints and outputs are deleted. Every molab job therefore uploads its run folder (checkpoints, logs, metrics, results) to the private Hugging Face dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` at every checkpoint and at the end, and resumes from there. Long molab jobs run as detached processes, never inside a blocking notebook cell.
-- **Storage:** GitHub = code, configs, docs and small result summaries (never checkpoints or datasets, Guardrail 7). Hugging Face = data, checkpoints, full run folders. Google Drive = second backup of finished run folders.
+### 4.1 Workflow across machines (decided by the user, 5 Dec 2026; restated 8 Dec 2026)
+- **Laptop (RTX 5060, 8 GB):** writing code, unit tests (`pytest`), tiny CPU/GPU smoke runs, git commits. No main training runs and no feature capture for real analyses.
+- **Lab machine (RTX PRO 6000, 96 GB), through a marimo notebook:** all training, evaluation, hidden-state capture, readers, causal tests and statistics on real runs. Outputs live on the lab machine under `outputs/`. The main synthetic dataset is regenerated there from the pulled commit and checked file by file against the hashes in the laptop's `manifest.json`; the `confirm` split is never downloaded.
+- **Code moves laptop → lab through git only:** push on the laptop, pull on the lab machine. Never edit code on the lab machine; a fix is made on the laptop, tested, committed, pushed and pulled.
+- **Long jobs** (training, capture) are launched from marimo as background processes, with logs and checkpoints in the run folder, so a closed tab or lost connection does not kill them. Notebook cells are for launching, monitoring and analysis.
+- **molab keeps only source files** between sessions (seen on 6 Dec 2026: git history, data, checkpoints and outputs were deleted). Every lab run folder is therefore also uploaded to the private Hugging Face dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` at every checkpoint and at the end, and resumes from there.
+- **Storage:** GitHub = code, configs, docs and small result summaries (never checkpoints or datasets, Guardrail 7). Hugging Face = data, checkpoints, full run folders. Google Drive = second backup of finished run folders. Storage limits refer to the lab machine's disk; report its free space before Phase 4.
+- **Phase 0's exit gate (G3)** means `pytest` passes on the lab machine after a fresh `git pull` of the same commit as the laptop.
+- **Estimates:** every time or memory estimate names the machine it is for.
 - **Secrets:** tokens live only in molab's Secrets panel (`.env`) or in files outside the repo on the laptop; never in a cell, a commit or chat.
-- **The `confirm` split** is uploaded once to `locked/` in the Hugging Face repo with its SHA-256 recorded in `PROGRESS.md`; it is never downloaded before Phase 8. Deterministic regeneration from the same seed is the fallback, checked against that hash.
+- **The `confirm` split** is uploaded once to `locked/` in the Hugging Face repo with its SHA-256 recorded in `PROGRESS.md`; it is never downloaded before Phase 8. Deterministic regeneration from the same seed is the way it reaches the lab machine, checked against that hash.
 
 ---
 

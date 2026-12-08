@@ -1,15 +1,15 @@
 # PROGRESS
 
-Current phase: 1 — Data (M1.1: diagnostics fixed and regenerated; awaiting re-verification)
-Current milestone: M1.1 → next Phase 1.5 (paper-faithful architecture), after the Phase 1 gate
+Current phase: 1.5 — Paper-faithful architecture (not started)
+Current milestone: M1.5.1 (first: lab session for G3 re-check by fresh pull, Muon version, disk space, data regeneration)
 Last updated: 2026-12-08
 
 ## Gates
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
-| G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
+| G3 | **PASSED** under the 6 Dec wording (independent re-verification 2026-12-06); **re-check pending** under the user's 8 Dec definition: pytest on the lab machine after a fresh `git pull` of the laptop's commit (on 6 Dec the code reached molab partly by git bundle) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
-| Phase 1 data | first check FAILED (diagnostics); fixed, awaiting re-verification | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
+| Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed) — lab-machine copy still to be regenerated and hash-checked | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
@@ -22,6 +22,13 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — Phase 1 exit gate PASSED; workflow restated
+- Independent re-verification (phase-verifier instructions): **PASS** on every Verify item, the bias audit, §3.2 "diagnostics from val structures" (all 6 × 2,000 map to val, 0 in other splits, topologies from val), unchanged split files and confirm hash, manifest provenance (commit 6ed8408), Hugging Face listing, guardrails; pytest 112 passed (laptop).
+- Verifier observations (not failures): more_hops and unseen_weights each hold one duplicate puzzle; `reweighted` is not hop-balanced (fewer 1,199 / equal 692 / more 109, as before the fix), so a fewer-hops shortcut would score about 0.77 on it against the G1 bar of 0.90 — keep in mind when reading that diagnostic; 21 reweighted puzzles reproduce a val structure (allowed).
+- Gate evidence: manifest SHA-256 `9002abf6…9a1f`; confirm path `outputs/data/main/confirm.jsonl`, SHA-256 `0095f8f6…15b7`, LOCKED.
+- Workflow restated by the user (8 Dec), recorded in CLAUDE.md §4 and §4.1: laptop = code, unit tests, tiny smoke runs, commits; lab machine (marimo) = all training, evaluation, capture, readers, causal tests, statistics; code moves by git only; long jobs as background processes; G3 = pytest on the lab machine after a fresh pull of the laptop's commit; every estimate names its machine. Two points added by Claude, open for the user to correct: lab outputs are also uploaded to Hugging Face because molab deletes them at session end; FineWeb tokenizing stays on the laptop (CPU work).
+- Next lab session (needs the user to pair molab): fresh `git pull` of the laptop's commit and pytest (G3 re-check); PyTorch version and Muon on the lab machine (laptop: torch 2.11.0+cu128, Muon present; tell the user before Phase 1.5 training if they differ); lab disk free space; regenerate the main dataset there and compare every hash with `manifest.json`.
 
 ### 2026-12-08 — Phase 1, M1.1: diagnostics rebuilt from val structures (user chose option A)
 - Plan: 1. diagnostics from val only, with a test → verify: test fails on the old code path, passes now; 2. regenerate → verify: split and confirm hashes unchanged; 3. extend `scripts/verify_data.py` → verify: flags the old sets, passes the new; 4. re-verify independently.
