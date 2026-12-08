@@ -173,3 +173,20 @@ def test_diagnostic_sets_keep_the_task_invariants(puzzles):
             g.add_weighted_edges_from(p.edges)
             assert nx.dijkstra_path_length(g, p.source, p.target) == min(p.cost_x, p.cost_y)
             assert max(p.cost_x, p.cost_y) <= 99
+
+
+def test_diagnostics_use_only_base_split_structures():
+    # CLAUDE.md 3.2: diagnostics come from val structures, so none can be in another split (confirm included)
+    from neuroloop.data.diagnostics import build_diagnostics
+    fr = {"train": 0.6, "val": 0.2, "test": 0.2}
+    data = build_dataset(1500, fr, seed=5, min_nodes=4, max_nodes=8, balance_hops=True)
+    d = build_diagnostics(data["val"], 40, seed=1, keep=lambda q: split_of(q.structure_id, fr) == "val")
+    others = {p.structure_id for s in ("train", "test") for p in data[s]}
+    val_topologies = {(frozenset((a, b) for a, b, _ in p.edges), p.source, p.target) for p in data["val"]}
+    for name, ps in d.items():
+        assert len(ps) == 40
+        assert all(split_of(p.structure_id, fr) == "val" for p in ps), name
+        assert not any(p.structure_id in others for p in ps), name
+        assert all((frozenset((a, b) for a, b, _ in p.edges), p.source, p.target) in val_topologies
+                   for p in ps if name != "node_permuted"), name
+    assert [p.hop_relation for p in d["unseen_weights"][:4]] == ["fewer", "equal", "fewer", "equal"]

@@ -11,8 +11,8 @@ import hashlib
 from pathlib import Path
 
 from neuroloop.data.diagnostics import build_diagnostics
-from neuroloop.data.splits import build_dataset
-from neuroloop.utils import load_config, save_json, write_jsonl
+from neuroloop.data.splits import build_dataset, split_of
+from neuroloop.utils import git_commit, load_config, save_json, write_jsonl
 
 
 def file_sha1(path: Path) -> str:
@@ -26,7 +26,7 @@ def main() -> None:
     cfg = load_config(args.config)
     out = Path(cfg["out_dir"])
     data = build_dataset(cfg["n_families"], cfg["splits"], seed=cfg["seed"], **cfg.get("generator", {}))
-    manifest = {"config": cfg, "splits": {}}
+    manifest = {"config": cfg, "git_commit": git_commit(), "splits": {}}
     for name, puzzles in data.items():
         path = out / f"{name}.jsonl"
         write_jsonl([p.to_dict() for p in puzzles], path)
@@ -38,9 +38,9 @@ def main() -> None:
         print(f"{name:10s} {len(puzzles):7d} families -> {path}")
     diag_cfg = cfg.get("diagnostics")
     if diag_cfg:
-        gen = cfg.get("generator", {})
-        diags = build_diagnostics(data[diag_cfg.get("base_split", "val")], diag_cfg["n"], seed=cfg["seed"] + 1,
-                                  min_nodes=gen.get("min_nodes", 4), max_nodes=gen.get("max_nodes", 8))
+        base = diag_cfg.get("base_split", "val")
+        diags = build_diagnostics(data[base], diag_cfg["n"], seed=cfg["seed"] + 1,
+                                  keep=lambda q: split_of(q.structure_id, cfg["splits"]) == base)
         manifest["diagnostics"] = {}
         for name, puzzles in diags.items():
             path = out / "diagnostics" / f"{name}.jsonl"

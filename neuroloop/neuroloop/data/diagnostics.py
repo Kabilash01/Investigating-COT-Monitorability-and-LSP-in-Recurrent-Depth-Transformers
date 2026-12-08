@@ -12,6 +12,12 @@ does that, rather than relying on hop counts, label position or memorised graphs
   unseen_weights  edge weights 10-14, never seen in training (weights 1-9); hop relation
                   balanced between 'fewer' and 'equal' only (see build_diagnostics)
 
+Every set is built from the base (val) puzzles only (CLAUDE.md 3.2): equal_hops and
+more_hops take base puzzles of that kind first, topped up by re-weighting base graphs;
+reweighted and unseen_weights re-weight base graphs. Re-weighting changes the structure
+hash, so `keep` (in make_data: "the structure hash maps to val") makes every diagnostic
+structure a val structure, which can never occur in another split, confirm included.
+
 All sets keep the invariants of the main generator: the cheaper candidate is the
 unique shortest path, and the decoy is strictly more expensive.
 """
@@ -23,7 +29,9 @@ from dataclasses import replace
 
 import networkx as nx
 
-from .graphs import NODE_NAMES, Puzzle, adjacency, generate_puzzle, path_cost
+from typing import Callable
+
+from .graphs import NODE_NAMES, Puzzle, adjacency, path_cost
 
 DIAGNOSTICS = ("equal_hops", "more_hops", "reweighted", "label_swap", "node_permuted", "unseen_weights")
 
@@ -56,8 +64,9 @@ def _valid_labelling(p: Puzzle) -> bool:
     return cc == best and costs.count(best) == 1 and cw > cc
 
 
-def reweight(p: Puzzle, rng: random.Random, w_min: int = 1, w_max: int = 9, tries: int = 300) -> Puzzle | None:
-    """Same topology and candidate routes, freshly drawn weights; None if no valid draw."""
+def reweight(p: Puzzle, rng: random.Random, w_min: int = 1, w_max: int = 9, tries: int = 300,
+             accept: Callable[[Puzzle], bool] = lambda q: True) -> Puzzle | None:
+    """Same topology and candidate routes, freshly drawn weights; None if no valid, accepted draw."""
     for _ in range(tries):
         edges = tuple((a, b, rng.randint(w_min, w_max)) for a, b, _ in p.edges)
         adj = {n: {} for n in p.nodes}
@@ -67,38 +76,58 @@ def reweight(p: Puzzle, rng: random.Random, w_min: int = 1, w_max: int = 9, trie
         if cx == cy:
             continue
         q = replace(p, edges=edges, cost_x=cx, cost_y=cy, correct="X" if cx < cy else "Y")
-        if _valid_labelling(q):
+        if accept(q) and _valid_labelling(q):
             return q
     return None
 
 
-def build_diagnostics(base: list[Puzzle], n: int, seed: int, min_nodes: int = 4,
-                      max_nodes: int = 8) -> dict[str, list[Puzzle]]:
-    """n puzzles per diagnostic. `base` should be held-out (validation or test) puzzles."""
-    rng = random.Random(seed)
-    out: dict[str, list[Puzzle]] = {k: [] for k in DIAGNOSTICS}
-    i = 0
-    while len(out["equal_hops"]) < n or len(out["more_hops"]) < n or len(out["unseen_weights"]) < n:
-        s = 7_000_003 * (seed + 1) + i
-        i += 1
-        if len(out["equal_hops"]) < n:
-            out["equal_hops"].append(generate_puzzle(s, min_nodes, max_nodes, hop_relation="equal"))
-        if len(out["more_hops"]) < n:
-            out["more_hops"].append(generate_puzzle(s, min_nodes, max_nodes, hop_relation="more"))
-        if len(out["unseen_weights"]) < n:
-            # Weights 10-14 keep every route cost <= 98 (numbers 0-99 are in the vocabulary),
-            # but make "cheaper yet more hops" nearly impossible, so this set balances only
-            # "fewer" vs "equal". It tests number generalisation, not the hop shortcut.
-            rel = ("fewer", "equal")[i % 2]
-            out["unseen_weights"].append(generate_puzzle(s, min_nodes, max_nodes, w_min=10, w_max=14,
-                                                         hop_relation=rel))
-    for p in base:
-        if len(out["reweighted"]) < n:
-            q = reweight(p, rng)
+def _fill(base: list[Puzzle], n: int, make: Callable[[Puzzle], Puzzle | None]) -> list[Puzzle]:
+    """Cycle through `base` until `make` has produced n puzzles."""
+    out: list[Puzzle] = []
+    while len(out) < n:
+        before = len(out)
+        for p in base:
+            if len(out) == n:
+                break
+            q = make(p)
             if q is not None:
-                out["reweighted"].append(q)
-        if len(out["label_swap"]) < n:
-            out["label_swap"].append(swap_labels(p))
-        if len(out["node_permuted"]) < n:
-            out["node_permuted"].append(permute_nodes(p, rng))
+                out.append(q)
+        if len(out) == before:
+            raise RuntimeError(f"cannot build {n} diagnostic puzzles from {len(base)} base puzzles")
+    return out
+
+
+def build_diagnostics(base: list[Puzzle], n: int, seed: int,
+                      keep: Callable[[Puzzle], bool] = lambda q: True) -> dict[str, list[Puzzle]]:
+    """n puzzles per diagnostic, all built from `base` (the val split); every puzzle satisfies `keep`."""
+    rng = random.Random(seed)
+    equal = [p for p in base if p.hops[0] == p.hops[1]]
+    unequal = [p for p in base if p.hops[0] != p.hops[1]]
+
+    def of_kind(pool: list[Puzzle], rel: str) -> list[Puzzle]:
+        """Base puzzles of this hop relation first, topped up by re-weighting base graphs."""
+        natural = [p for p in pool if p.hop_relation == rel and keep(p)][:n]
+        if len(natural) == n:
+            return natural
+        top_up = _fill(pool, n - len(natural),
+                       lambda p: reweight(p, rng, accept=lambda q: q.hop_relation == rel and keep(q)))
+        return natural + top_up
+
+    out = {
+        "equal_hops": of_kind(equal, "equal"),
+        "more_hops": of_kind(unequal, "more"),
+        "reweighted": _fill(base, n, lambda p: reweight(p, rng, accept=keep)),
+        "label_swap": [swap_labels(p) for p in base[:n]],
+        "node_permuted": [permute_nodes(p, rng) for p in base[:n]],
+    }
+    # Weights 10-14 keep every route cost <= 98 (numbers 0-99 are in the vocabulary),
+    # but make "cheaper yet more hops" nearly impossible, so this set balances only
+    # "fewer" vs "equal". It tests number generalisation, not the hop shortcut.
+    unseen = {rel: _fill(pool, (n + (rel == "fewer")) // 2,
+                         lambda p, rel=rel: reweight(p, rng, 10, 14, accept=lambda q: q.hop_relation == rel and keep(q)))
+              for rel, pool in (("fewer", unequal), ("equal", equal))}
+    out["unseen_weights"] = [q for pair in zip(unseen["fewer"], unseen["equal"]) for q in pair] + unseen["fewer"][n // 2:]
+    for name, ps in out.items():
+        if len(ps) != n or not all(keep(q) for q in ps):
+            raise RuntimeError(f"diagnostic {name}: {len(ps)} puzzles, or a puzzle outside the base split")
     return out
