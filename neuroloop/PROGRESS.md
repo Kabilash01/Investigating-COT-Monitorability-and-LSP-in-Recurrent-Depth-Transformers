@@ -1,6 +1,6 @@
 # PROGRESS
 
-Current phase: 1 — Data (M1.1: verifier FAIL on the diagnostic sets; waiting for the user's decision)
+Current phase: 1 — Data (M1.1: diagnostics fixed and regenerated; awaiting re-verification)
 Current milestone: M1.1 → next Phase 1.5 (paper-faithful architecture), after the Phase 1 gate
 Last updated: 2026-12-08
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-08
 |---|---|---|---|
 | G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
-| Phase 1 data | **FAILED** (verifier: diagnostics not all from val structures); every other check passes | 2026-12-08 | manifest SHA-256 `1771e61a0d8809d9b1ed7ac679b8f38b5f8e7bfc971be6c6aa838b9774912f51`; `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit 3245edd) |
+| Phase 1 data | first check FAILED (diagnostics); fixed, awaiting re-verification | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
@@ -22,6 +22,14 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — Phase 1, M1.1: diagnostics rebuilt from val structures (user chose option A)
+- Plan: 1. diagnostics from val only, with a test → verify: test fails on the old code path, passes now; 2. regenerate → verify: split and confirm hashes unchanged; 3. extend `scripts/verify_data.py` → verify: flags the old sets, passes the new; 4. re-verify independently.
+- `neuroloop/data/diagnostics.py`: every set is built from val puzzles. equal_hops and more_hops take val puzzles of that kind first, topped up by re-weighting val graphs; reweighted and unseen_weights re-weight val graphs; every diagnostic structure hash must map to val (`keep` in `scripts/make_data.py`), so none can be in train, probe_fit, calib, test or confirm. `manifest.json` now records the git commit. New test `test_diagnostics_use_only_base_split_structures`; 112 tests pass.
+- Old diagnostics, manifest and verify file moved to `outputs/superseded/data_main_diagnostics_2026-12-08/` with `NOTE.txt` (also on Hugging Face, HF commit 01dfbc2). The new verify check finds 1,888–1,925 structures outside val in each of the four old generated sets, 0 in label_swap and node_permuted.
+- Regenerated from commit `6ed8408` (2 min 42 s, `outputs/logs/phase1_make_data_v2.log`): the six split files are byte-identical (same SHA-1s), confirm SHA-256 unchanged `0095f8f6…15b7`. New manifest SHA-256 `9002abf6…9a1f`.
+- `outputs/data/main/phase1_verify.json` (`outputs/logs/phase1_verify_v2.log`): all checks pass; each diagnostic set 2,000 puzzles, 0 violations, including "structure maps to val and is in no other split". Bias audit rerun: same numbers, commit line updated in `docs/notes/data_audit.md`.
+- Uploaded: `data/main/` (HF commit c2da828); `locked/confirm.jsonl` unchanged.
 
 ### 2026-12-08 — Phase 1 verification: FAIL (diagnostic sets)
 - Independent verifier (phase-verifier instructions, general-purpose agent): every Verify item, the bias audit, the exit-gate records, the confirm lock, thresholds, provenance of the generating tree, Hugging Face uploads and pytest (111 passed) **pass** on its own recomputation.

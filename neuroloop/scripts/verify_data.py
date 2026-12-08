@@ -48,12 +48,14 @@ for f in sorted((D / "diagnostics").glob("*.jsonl")):
         g = nx.Graph(); g.add_weighted_edges_from(p.edges)
         errs += nx.dijkstra_path_length(g, p.source, p.target) != min(p.cost_x, p.cost_y)
     name = f.stem
+    errs += sum(split_of(p.structure_id, fr) != cfg["diagnostics"]["base_split"] or seen.get(p.structure_id, "val") != "val" for p in ps)
     if name == "equal_hops": errs += sum(p.hop_relation != "equal" for p in ps)
     if name == "more_hops": errs += sum(p.hop_relation != "more" for p in ps)
     if name == "unseen_weights": errs += sum(min(w for *_, w in p.edges) < 10 or max(p.cost_x, p.cost_y) > 99 for p in ps)
-    diag[name] = {"n": len(ps), "violations": int(errs)}
+    diag[name] = {"n": len(ps), "violations": int(errs)}  # includes structures outside val
 out["diagnostics"] = diag
 out["diagnostics_ok"] = all(v["n"] == 2000 and v["violations"] == 0 for v in diag.values())
+out["manifest_git_commit"] = man.get("git_commit")
 out["manifest_sha256"] = hashlib.sha256((D / "manifest.json").read_bytes()).hexdigest()
 out["confirm_sha256"] = hashlib.sha256((D / "confirm.jsonl").read_bytes()).hexdigest()  # hash only; contents not read
 out["all_ok"] = all(out[k] for k in ("split_counts_ok", "hop_balance_ok", "structure_disjoint_ok", "diagnostics_ok"))

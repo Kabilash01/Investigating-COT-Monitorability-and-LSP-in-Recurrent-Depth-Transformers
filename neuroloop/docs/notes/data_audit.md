@@ -1,6 +1,6 @@
 # Data bias audit (Phase 1)
 
-Written by `scripts/audit_data.py` from `configs/data.yaml` (data in `outputs/data/main`), commit `6880c9c38437`.
+Written by `scripts/audit_data.py` from `configs/data.yaml` (data in `outputs/data/main`), commit `6ed8408cc67c`.
 Full numbers: `outputs/data/main/audit.json`. The locked `confirm` split is not read.
 
 **Result: PASS** (cost-free rules and the edge-order classifier must score 45%–55% on `val`).
