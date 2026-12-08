@@ -1,0 +1,182 @@
+"""Guardrail 16: runs survive a cut-off session. Laptop CPU only; never uses a real Hugging Face token."""
+
+import json
+import shutil
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+import torch
+
+from neuroloop.chunks import run_chunks
+from neuroloop.data.graphs import generate_puzzle
+from neuroloop.data.tokenizer import Tokenizer
+from neuroloop.hub import FolderBackend, HFBackend, RunSync
+from neuroloop.models.looped import ModelConfig, build_model
+from neuroloop.tracking import Tracker
+from neuroloop.train.checkpoint import (CorruptCheckpoint, latest_valid, load_checkpoint_file,
+                                        save_checkpoint_file)
+from neuroloop.train.trainer import TrainConfig, train
+from neuroloop.utils import set_seed
+
+TOK = Tokenizer()
+PUZZLES = [generate_puzzle(s, min_nodes=4, max_nodes=5) for s in range(32)]
+CFG = TrainConfig(steps=12, batch_size=8, lr=1e-3, warmup=2, train_depths=[1, 2], eval_depths=[1, 2],
+                  eval_every=6, n_eval=4, log_every=1, ckpt_every=4, amp_bf16=False)
+# Same seed, same CPU: weights should agree up to floating-point noise; this tolerance is the bar.
+ATOL = 1e-6
+
+
+def fresh_model(init_seed: int = 0):
+    """A new process builds a new model; a different init seed proves the checkpoint, not luck, restores it."""
+    torch.manual_seed(init_seed)
+    return build_model(ModelConfig(kind="umolt", vocab_size=TOK.vocab_size, d_model=32, n_heads=2, d_ff=64,
+                                   n_blocks=1, n_dec_blocks=1, max_len=160))
+
+
+def run(out: Path, init_seed=0, max_hours=None, sync=None, process_seed=0):
+    set_seed(process_seed)  # a restarted process starts with fresh global random states
+    model = fresh_model(init_seed)
+    tracker = Tracker(out, {"name": "t"})
+    hist = train(model, PUZZLES, PUZZLES, CFG, out, seed=0, tracker=tracker, max_hours=max_hours, sync=sync)
+    tracker.close()
+    return model, hist
+
+
+def flat(model):
+    return torch.cat([p.detach().flatten() for p in model.parameters()])
+
+
+def losses(out: Path):
+    rows = [json.loads(l) for l in (out / "metrics.jsonl").read_text().splitlines()]
+    return [(r["step"], r["loss"]) for r in rows if "loss" in r]
+
+
+def test_interrupted_run_matches_uninterrupted(tmp_path, capsys):
+    full, _ = run(tmp_path / "full")
+    # session limit hit after the first step: save, exit cleanly, then the same command resumes
+    _, hist = run(tmp_path / "cut", max_hours=0.0)
+    assert hist["stopped_for_session_limit"] and "stopped for session limit" in capsys.readouterr().out
+    assert latest_valid(tmp_path / "cut")[0]["step"] == 1
+    resumed, hist2 = run(tmp_path / "cut", init_seed=123, process_seed=7)
+    assert not hist2["stopped_for_session_limit"]
+    assert (flat(full) - flat(resumed)).abs().max().item() <= ATOL
+    a, b = losses(tmp_path / "full"), losses(tmp_path / "cut")
+    assert [s for s, _ in a] == [s for s, _ in b]  # no duplicated or missing steps after the restart
+    assert max(abs(x - y) for (_, x), (_, y) in zip(a, b)) <= ATOL
+    assert (tmp_path / "cut" / "final.pt").exists()
+
+
+def test_corrupt_or_partial_checkpoint_falls_back_to_previous(tmp_path):
+    for step in (4, 8, 12):
+        save_checkpoint_file({"step": step}, tmp_path / f"ckpt_step{step:07d}.pt")
+    p12 = tmp_path / "ckpt_step0000012.pt"
+    p12.write_bytes(p12.read_bytes()[:-5])                      # cut off mid-write
+    p8 = tmp_path / "ckpt_step0000008.pt"
+    p8.write_bytes(b"x" + p8.read_bytes()[1:])                  # corrupted bytes
+    (tmp_path / "ckpt_step0000016.pt.tmp").write_bytes(b"half")  # temp file never renamed: ignored
+    with pytest.raises(CorruptCheckpoint):
+        load_checkpoint_file(p12)
+    ckpt, path = latest_valid(tmp_path)
+    assert ckpt["step"] == 4 and path.name == "ckpt_step0000004.pt"
+
+
+def test_checkpoint_without_hash_is_not_trusted(tmp_path):
+    save_checkpoint_file({"step": 4}, tmp_path / "ckpt_step0000004.pt")
+    (tmp_path / "ckpt_step0000004.pt.sha256").unlink()
+    assert latest_valid(tmp_path) is None
+    with pytest.raises(SystemExit):  # a checkpoint exists, so the trainer must not start from step 0
+        run(tmp_path)
+
+
+def test_hub_keeps_two_latest_plus_best_and_final(tmp_path):
+    hub = FolderBackend(tmp_path / "hub")
+    sync = RunSync(hub, "r-s0")
+    for step in (1000, 2000, 3000, 4000):
+        p = tmp_path / f"ckpt_step{step:07d}.pt"
+        save_checkpoint_file({"step": step}, p)
+        sync.upload(p, checkpoint=True)
+    for name in ("best.pt", "final.pt"):
+        save_checkpoint_file({"step": 0}, tmp_path / name)
+        sync.upload(tmp_path / name, checkpoint=True)
+    sync.close()
+    names = {Path(f).name for f in hub.list("runs/r-s0")}
+    assert names == {"ckpt_step0003000.pt", "ckpt_step0004000.pt", "best.pt", "final.pt",
+                     "ckpt_step0003000.pt.sha256", "ckpt_step0004000.pt.sha256", "best.pt.sha256", "final.pt.sha256"}
+    assert not list(tmp_path.glob("*.upload"))  # staging copies cleaned up
+
+
+def test_resume_from_hub_when_local_copy_is_gone(tmp_path):
+    hub = FolderBackend(tmp_path / "hub")
+    full, _ = run(tmp_path / "full")
+    sync = RunSync(hub, "cut-s0")
+    run(tmp_path / "cut", max_hours=0.0, sync=sync)  # waits for its uploads before exiting
+    sync.close()
+    assert any(f.endswith("config.yaml") for f in hub.list("runs/cut-s0"))
+    shutil.rmtree(tmp_path / "cut")  # the session ended and the lab disk was wiped
+    sync2 = RunSync(hub, "cut-s0")
+    resumed, _ = run(tmp_path / "cut", init_seed=5, sync=sync2)
+    sync2.close()
+    assert (flat(full) - flat(resumed)).abs().max().item() <= ATOL
+
+
+def test_hub_with_only_corrupt_checkpoints_refuses_to_restart(tmp_path):
+    hub = FolderBackend(tmp_path / "hub")
+    save_checkpoint_file({"step": 4}, tmp_path / "ckpt_step0000004.pt")
+    sync = RunSync(hub, "r-s0")
+    sync.upload(tmp_path / "ckpt_step0000004.pt", checkpoint=True)
+    sync.wait()
+    remote = tmp_path / "hub" / "runs" / "r-s0" / "ckpt_step0000004.pt"
+    remote.write_bytes(remote.read_bytes()[:-3])
+    with pytest.raises(SystemExit):
+        sync.fetch_latest(tmp_path / "dl")
+    sync.close()
+
+
+def test_hf_backend_needs_hf_token_and_never_shows_it(monkeypatch, capsys):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    with pytest.raises(SystemExit) as e:
+        HFBackend("someone/repo", api=MagicMock())
+    assert "HF_TOKEN is not set" in str(e.value)
+    fake = "fake-value-for-tests-only"
+    monkeypatch.setenv("HF_TOKEN", fake)
+    api = MagicMock()
+    backend = HFBackend("someone/repo", api=api)
+    backend.put({"runs/r/ckpt_step0000001.pt": Path(__file__), "runs/r/ckpt_step0000001.pt.sha256": Path(__file__)}, "m")
+    assert api.create_commit.call_count == 1  # checkpoint and hash land in one atomic commit
+    ops = api.create_commit.call_args.kwargs["operations"]
+    assert sorted(o.path_in_repo for o in ops) == ["runs/r/ckpt_step0000001.pt", "runs/r/ckpt_step0000001.pt.sha256"]
+    assert api.create_commit.call_args.kwargs["repo_type"] == "model"
+    captured = capsys.readouterr()
+    assert fake not in captured.out + captured.err
+
+
+def test_chunks_skip_finished_work(tmp_path):
+    calls = []
+
+    def work(items):
+        calls.append(list(items))
+        return [{"x": i} for i in items]
+
+    rows = run_chunks(list(range(10)), 4, tmp_path, work)
+    assert [r["x"] for r in rows] == list(range(10)) and len(calls) == 3
+    (tmp_path / "chunk_00001.jsonl").unlink()  # pretend the session ended during chunk 1
+    calls.clear()
+    assert [r["x"] for r in run_chunks(list(range(10)), 4, tmp_path, work)] == list(range(10))
+    assert calls == [[4, 5, 6, 7]]
+    with pytest.raises(SystemExit):
+        run_chunks(list(range(10)), 5, tmp_path, work)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU (laptop RTX 5060 or lab machine)")
+def test_rng_state_restores_after_loading_onto_the_gpu(tmp_path):
+    import random
+
+    from neuroloop.train.checkpoint import restore_rng, rng_state
+
+    sampler = random.Random(3)
+    save_checkpoint_file({"rng": rng_state(sampler)}, tmp_path / "ckpt_step0000001.pt")
+    expected = torch.rand(3)
+    ckpt = load_checkpoint_file(tmp_path / "ckpt_step0000001.pt", map_location="cuda")
+    restore_rng(ckpt["rng"], random.Random(0))
+    assert torch.equal(torch.rand(3), expected)

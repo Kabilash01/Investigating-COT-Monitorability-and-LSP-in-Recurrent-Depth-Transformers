@@ -20,7 +20,7 @@ You launch and monitor GPU jobs for the research project "Where Does Hint Relian
 
 - Run every job in the background (`nohup ... &` or the background option of your shell tool), with stdout and stderr written to a log file inside the run folder (e.g. `outputs/runs/<name>-s<seed>/train.log`).
 - Pass `--config`/`--run` and `--seed` exactly as given; do not change hyperparameters on the command line unless the caller says the user approved it.
-- Training must checkpoint at least every 1,000 steps. If a run was interrupted, **resume from `last.pt`** rather than restarting from scratch.
+- Training must checkpoint at least every 1,000 steps. If a run was interrupted, **rerun the same command**: it resumes from the newest valid checkpoint (local, else Hugging Face) rather than restarting from scratch (CLAUDE.md Guardrail 16).
 - Record the start time and the exact command.
 
 ## Monitoring
@@ -34,4 +34,4 @@ Report the error message and the last 30–50 lines of the log, the command that
 
 ## Final report (plain English, no code blocks)
 
-For each job: run name, seed, config file, exact command, start and end time, total runtime, peak GPU memory, exit status, and the output files written (with paths, e.g. `best.pt`, `last.pt`, `metrics.jsonl`, `gate_val.json`, `eval_<split>/`, `probes_*/`, `patching_*/`). Mention anything unusual seen in the logs. Do not interpret results as passing or failing a gate: that is the phase-verifier's job.
+For each job: run name, seed, config file, exact command, start and end time, total runtime, peak GPU memory, exit status, and the output files written (with paths, e.g. `ckpt_step<N>.pt`, `best.pt`, `final.pt`, `metrics.jsonl`, `gate_val.json`, `eval_<split>/`, `probes_*/`, `patching_*/`). Mention anything unusual seen in the logs. Do not interpret results as passing or failing a gate: that is the phase-verifier's job.

@@ -266,7 +266,7 @@ neuroloop/
   outputs/                  NOT in git: data/, runs/<name>-s<seed>/, figures/, real/ (tokens, real-data runs)
 ```
 
-Each run folder `outputs/runs/<name>-s<seed>/` holds `config.yaml` (with git commit), `metrics.jsonl`, `best.pt`, `last.pt`, `train_history.json`, `gate_<split>.json`, `eval_<split>/`, `probes_*/`, `patching_*/`.
+Each run folder `outputs/runs/<name>-s<seed>/` holds `config.yaml` (with git commit), `metrics.jsonl`, step checkpoints `ckpt_step<N>.pt`, `best.pt`, `final.pt` (each with a `.sha256`), `train_history.json`, `gate_<split>.json`, `eval_<split>/`, `probes_*/`, `patching_*/`.
 
 ---
 
@@ -475,6 +475,14 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 13. **Naming:** never use "NeuroLoop" in user-facing material (reports, slides, abstracts, figure titles, notebook titles). Use the full project title. Do not rename the `neuroloop` package unless the user asks.
 14. **Talking to the user:** explain results and decisions in plain English in chat, without pasting code. Code lives in files and commits; point to the file instead. Show numbers with the file they came from.
 15. **Real data:** record every dataset's licence and version before use; never evaluate on data that failed the contamination check; never put real-data results in the primary endpoint.
+16. **Runs survive the 12-hour lab session** (user requirement, 8 Dec 2026). The lab disk keeps only source files between sessions, so the Hugging Face copy is the only one.
+    - **Where:** GitHub = code only (Guardrail 7). Checkpoints and run records go to the private Hugging Face model repo (`runs/<run-name>-s<seed>/`; default `kabilash1/hint-latent-cot-runs`, `neuroloop/hub.py`). The token is read from `HF_TOKEN` on the lab machine and never printed, logged, saved or committed; if it is missing, stop and tell the user (never ask for it in chat).
+    - **Checkpoints:** a full checkpoint (model, every optimizer and scheduler, step, best score, history, Python/NumPy/PyTorch/CUDA random states, data position: the sampler state for synthetic runs, shard index and offset for real-data runs) at least every 1,000 steps and every 30 minutes. Written to a temporary name and renamed when complete, with a SHA-256 checked on load; a corrupt or partial checkpoint is skipped for the previous one.
+    - **Uploads** run in a background thread: each checkpoint with its hash in one atomic commit, plus `config.yaml` (with git commit), `metrics.jsonl`, `train_history.json`. The Hub keeps the latest 2 step checkpoints, `best.pt` and `final.pt`; older ones are deleted only after the newer upload's commit returned.
+    - **Time budget:** every training script takes `--max-hours` (default 11); when reached, it finishes the step, saves, uploads, waits for the upload and exits with "stopped for session limit; resume with the same command".
+    - **Resume:** the same command resumes from the newest valid local checkpoint, else downloads the newest valid one from the Hub; it never starts from step 0 when a checkpoint exists for that run.
+    - **Evaluation, capture and reader jobs** write results in chunks, skip finished chunks when rerun (`neuroloop/chunks.py`), and upload results to `runs/<run>/`.
+    - **Storage:** the free account has 100 GB of private storage and deleted files still count until the history is squashed; check the estimate in `PROGRESS.md` before Phase 4. Tokenized FineWeb shards are not uploaded unless the user asks.
 
 ---
 

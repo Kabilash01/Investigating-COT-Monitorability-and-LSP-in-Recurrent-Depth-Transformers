@@ -1,4 +1,10 @@
-"""Training loop: teacher forcing on trace+answer, random depth per batch."""
+"""Training loop: teacher forcing on trace+answer, random depth per batch.
+
+Runs survive the lab session's 12-hour limit (CLAUDE.md Guardrail 16): full checkpoints at least every
+`ckpt_every` steps and every `ckpt_minutes`, written atomically with a SHA-256; a time budget
+(`max_hours`) after which the run saves, uploads and exits; and automatic resume from the newest valid
+local checkpoint, else the newest valid one on the Hub.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +23,8 @@ from ..data.tokenizer import Tokenizer
 from ..eval.evaluate import neutral_accuracy
 from ..models.looped import ModelConfig, build_model
 from ..tracking import Tracker
+from .checkpoint import (atomic_write_json, latest_valid, load_checkpoint_file, restore_rng, rng_state,
+                         save_checkpoint_file, step_checkpoints)
 
 
 @dataclass
@@ -32,6 +40,8 @@ class TrainConfig:
     eval_every: int = 1000
     n_eval: int = 512
     log_every: int = 50
+    ckpt_every: int = 1000      # full checkpoint at least this often (steps) ...
+    ckpt_minutes: float = 30.0  # ... and at least this often (minutes), whichever comes first
     amp_bf16: bool = True
     # U-MoLT "loop forcing" (paper Eq. 8): weights for the loss of loops 1..N.
     # None -> equal weights over all loops; a list shorter than N falls back to equal.
@@ -74,26 +84,26 @@ def masked_loss(logits: torch.Tensor, y: torch.Tensor, mask: torch.Tensor) -> to
     return (loss * m).sum() / m.sum().clamp_min(1.0)
 
 
-def save_checkpoint(path: Path, model, opt, sched, step: int, rng: random.Random,
-                    model_cfg: ModelConfig, train_cfg: TrainConfig, best: float) -> None:
-    torch.save(
-        {
-            "model": model.state_dict(),
-            "optimizer": opt.state_dict(),
-            "scheduler": sched.state_dict(),
-            "step": step,
-            "best": best,
-            "py_rng": rng.getstate(),
-            "torch_rng": torch.get_rng_state(),
-            "model_cfg": asdict(model_cfg),
-            "train_cfg": asdict(train_cfg),
-        },
-        path,
-    )
+def checkpoint_state(model, opts, scheds, step: int, sampler: random.Random, model_cfg: ModelConfig,
+                     train_cfg: TrainConfig, best: float, history: dict) -> dict:
+    """Everything needed to continue exactly: weights, every optimizer and scheduler (one per parameter
+    group kind, e.g. Muon and AdamW), step, best score, history and all random states (the data sampler's
+    state is the data position for synthetic runs)."""
+    return {
+        "model": model.state_dict(),
+        "optimizers": [o.state_dict() for o in opts],
+        "schedulers": [s.state_dict() for s in scheds],
+        "step": step,
+        "best": best,
+        "history": history,
+        "rng": rng_state(sampler),
+        "model_cfg": asdict(model_cfg),
+        "train_cfg": asdict(train_cfg),
+    }
 
 
 def load_model(path: str | Path, device="cpu") -> torch.nn.Module:
-    ckpt = torch.load(path, map_location=device, weights_only=False)
+    ckpt = load_checkpoint_file(path, map_location=device)
     model = build_model(ModelConfig(**ckpt["model_cfg"])).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
@@ -112,6 +122,19 @@ def loop_forcing_loss(model, x, y, mask, depth: int, weights: list[float] | None
     return sum(wi * li for wi, li in zip(w, losses)) / sum(w)
 
 
+def find_resume(out_dir: Path, sync=None, device="cpu") -> dict | None:
+    """Newest valid checkpoint: local first, else the Hub. Never None when a checkpoint exists for this run."""
+    found = latest_valid(out_dir, map_location=device)
+    if found is None and sync is not None:
+        found = sync.fetch_latest(out_dir / "_hub_download", map_location=device)
+    if found is None and step_checkpoints(out_dir):
+        raise SystemExit(f"{out_dir}: step checkpoints exist but none passes its hash check, and no Hub copy "
+                         "was found; not starting from step 0.")
+    if found is not None:
+        print(f"resuming from {found[1]} (step {found[0]['step']})", flush=True)
+    return found[0] if found else None
+
+
 def train(
     model: torch.nn.Module,
     train_puzzles: list[Puzzle],
@@ -121,9 +144,14 @@ def train(
     seed: int,
     tracker: Tracker | None = None,
     device: torch.device | str = "cpu",
-    resume: str | Path | None = None,
+    max_hours: float | None = None,
+    sync=None,
 ) -> dict:
-    """Train and keep the checkpoint with the best mean neutral validation accuracy."""
+    """Train and keep the checkpoint with the best mean neutral validation accuracy.
+
+    Resumes automatically from the newest valid checkpoint of this run folder (or the Hub via `sync`).
+    Returns the history; history["stopped_for_session_limit"] is True when `max_hours` ran out.
+    """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device(device)
@@ -138,21 +166,38 @@ def train(
         lr=cfg.lr,
         betas=(0.9, 0.95),
     )
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: lr_lambda(s, cfg.warmup, cfg.steps))
+    opts = [opt]
+    scheds = [torch.optim.lr_scheduler.LambdaLR(o, lambda s: lr_lambda(s, cfg.warmup, cfg.steps)) for o in opts]
     start, best = 0, -1.0
-    if resume is not None:
-        ckpt = torch.load(resume, map_location=device, weights_only=False)
+    history: dict = {"evals": []}
+    ckpt = find_resume(out_dir, sync, device)
+    if ckpt is not None:
         model.load_state_dict(ckpt["model"])
-        opt.load_state_dict(ckpt["optimizer"])
-        sched.load_state_dict(ckpt["scheduler"])
-        rng.setstate(ckpt["py_rng"])
-        torch.set_rng_state(ckpt["torch_rng"])
-        start, best = ckpt["step"], ckpt["best"]
+        for o, st in zip(opts, ckpt["optimizers"]):
+            o.load_state_dict(st)
+        for sc, st in zip(scheds, ckpt["schedulers"]):
+            sc.load_state_dict(st)
+        restore_rng(ckpt["rng"], rng)
+        start, best, history = ckpt["step"], ckpt["best"], ckpt["history"]
+        if tracker:
+            tracker.truncate_after(start)
+    elif tracker:
+        tracker.truncate_after(0)  # a session cut off before its first checkpoint: its rows are redone from 0
     use_amp = cfg.amp_bf16 and device.type == "cuda"
     eval_set = val_puzzles[: cfg.n_eval]
     eval_depths = [1] if model.kind == "plain" else cfg.eval_depths
-    history: dict = {"evals": []}
-    t0 = time.time()
+    t0 = last_save = time.time()
+
+    def save(name: str, step: int) -> None:
+        path = out_dir / name
+        save_checkpoint_file(checkpoint_state(model, opts, scheds, step, rng, model.cfg, cfg, best, history), path)
+        atomic_write_json(out_dir / "train_history.json", {**history, "best_mean_acc": best, "step": step})
+        if sync is not None:
+            sync.upload(path, checkpoint=True)
+            sync.upload(*(out_dir / f for f in ("config.yaml", "metrics.jsonl", "train_history.json")
+                          if (out_dir / f).exists()))
+
+    stopped = False
     for step in range(start, cfg.steps):
         batch = [make_training_example(train_puzzles[rng.randrange(len(train_puzzles))], rng, policy)
                  for _ in range(cfg.batch_size)]
@@ -160,26 +205,42 @@ def train(
         x, y, mask = encode_batch(tok, batch, device)
         with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_amp):
             loss = loop_forcing_loss(model, x, y, mask, depth, cfg.loop_weights, cfg.loop_forcing)
-        opt.zero_grad(set_to_none=True)
+        for o in opts:
+            o.zero_grad(set_to_none=True)
         loss.backward()
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
-        opt.step()
-        sched.step()
+        for o, sc in zip(opts, scheds):
+            o.step()
+            sc.step()
         if tracker and (step % cfg.log_every == 0 or step == cfg.steps - 1):
             tracker.log(step, {"loss": loss.item(), "depth": depth, "grad_norm": float(gnorm),
-                               "lr": sched.get_last_lr()[0], "elapsed_s": time.time() - t0})
-        if (step + 1) % cfg.eval_every == 0 or step == cfg.steps - 1:
+                               "lr": scheds[0].get_last_lr()[0], "elapsed_s": time.time() - t0})
+        done = step + 1
+        if done % cfg.eval_every == 0 or done == cfg.steps:
             acc = neutral_accuracy(model, tok, eval_set, eval_depths, device)
             mean_acc = sum(acc.values()) / len(acc)
-            record = {"step": step + 1, "mean_acc": mean_acc, **{f"acc_d{d}": a for d, a in acc.items()}}
+            record = {"step": done, "mean_acc": mean_acc, **{f"acc_d{d}": a for d, a in acc.items()}}
             history["evals"].append(record)
             if tracker:
-                tracker.log(step + 1, {k: v for k, v in record.items() if k != "step"})
-            save_checkpoint(out_dir / "last.pt", model, opt, sched, step + 1, rng,
-                            model.cfg, cfg, max(best, mean_acc))
+                tracker.log(done, {k: v for k, v in record.items() if k != "step"})
             if mean_acc > best:
                 best = mean_acc
-                save_checkpoint(out_dir / "best.pt", model, opt, sched, step + 1, rng, model.cfg, cfg, best)
-            print(f"step {step + 1:6d}  loss {loss.item():.4f}  val acc {acc}  best {best:.3f}", flush=True)
+                save("best.pt", done)
+            print(f"step {done:6d}  loss {loss.item():.4f}  val acc {acc}  best {best:.3f}", flush=True)
+        out_of_time = max_hours is not None and time.time() - t0 >= max_hours * 3600
+        if (done % cfg.ckpt_every == 0 or time.time() - last_save >= cfg.ckpt_minutes * 60
+                or done == cfg.steps or out_of_time):
+            save(f"ckpt_step{done:07d}.pt", done)
+            last_save = time.time()
+        if out_of_time and done < cfg.steps:
+            stopped = True
+            break
+    if not stopped:
+        save("final.pt", cfg.steps)
+    if sync is not None:
+        sync.wait()
+    if stopped:
+        print("stopped for session limit; resume with the same command", flush=True)
     history["best_mean_acc"] = best
+    history["stopped_for_session_limit"] = stopped
     return history
