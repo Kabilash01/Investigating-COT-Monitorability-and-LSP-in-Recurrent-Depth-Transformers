@@ -1,6 +1,6 @@
 # PROGRESS
 
-Current phase: 1 — Data (M1.1 done, all verify checks pass; exit gate awaiting the phase-verifier)
+Current phase: 1 — Data (M1.1: verifier FAIL on the diagnostic sets; waiting for the user's decision)
 Current milestone: M1.1 → next Phase 1.5 (paper-faithful architecture), after the Phase 1 gate
 Last updated: 2026-12-08
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-08
 |---|---|---|---|
 | G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
-| Phase 1 data | verify checks pass; gate pending phase-verifier | 2026-12-08 | manifest SHA-256 `1771e61a0d8809d9b1ed7ac679b8f38b5f8e7bfc971be6c6aa838b9774912f51`; `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit 3245edd) |
+| Phase 1 data | **FAILED** (verifier: diagnostics not all from val structures); every other check passes | 2026-12-08 | manifest SHA-256 `1771e61a0d8809d9b1ed7ac679b8f38b5f8e7bfc971be6c6aa838b9774912f51`; `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit 3245edd) |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
@@ -22,6 +22,12 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — Phase 1 verification: FAIL (diagnostic sets)
+- Independent verifier (phase-verifier instructions, general-purpose agent): every Verify item, the bias audit, the exit-gate records, the confirm lock, thresholds, provenance of the generating tree, Hugging Face uploads and pytest (111 passed) **pass** on its own recomputation.
+- **FAIL:** CLAUDE.md §3.2 says diagnostics are built "from val structures". Only `label_swap` and `node_permuted` are; `reweighted` keeps val graphs with new weights (so its structure hashes change); `equal_hops`, `more_hops` and `unseen_weights` are generated fresh by `neuroloop/data/diagnostics.py` (code from v1.1, unchanged). Exact structure matches with other splits: equal_hops 17 (10 train), more_hops 55 (36 train), reweighted 14 (10 train), unseen_weights 0. Two G1 diagnostics therefore contain a few training graphs. Overlap with confirm not checked (confirm is not read).
+- Minor, fixed or to fix: the optimiser change-log row now says "decided before any results" (fixed); `manifest.json` does not record the git commit (to add with the diagnostics fix).
+- Gate not recorded as PASSED. Waiting for the user's decision (fix the generator and regenerate the diagnostics, or log a deviation).
 
 ### 2026-12-08 — Phase 1, M1.1: main dataset generated and checked
 - Plan: 1. commit the tree → verify: clean `git status`; 2. `scripts/make_data.py --config configs/data.yaml` → verify: manifest; 3. bias audit → verify: checks 1–3 in band; 4. `scripts/verify_data.py` → verify: split counts, hop balance, disjointness, diagnostics; 5. regenerate in scratch → verify: identical hashes; 6. upload, confirm to `locked/` only.
