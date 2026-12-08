@@ -1,15 +1,15 @@
 # PROGRESS
 
 Current phase: 1.5 — Paper-faithful architecture (not started)
-Current milestone: M1.5.1 (first: lab session for G3 re-check by fresh pull, Muon version, disk space, data regeneration)
+Current milestone: M1.5.1 (not started); before it: checkpointing and session-limit work (user request, 8 Dec)
 Last updated: 2026-12-08
 
 ## Gates
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
-| G3 | **PASSED** under the 6 Dec wording (independent re-verification 2026-12-06); **re-check pending** under the user's 8 Dec definition: pytest on the lab machine after a fresh `git pull` of the laptop's commit (on 6 Dec the code reached molab partly by git bundle) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
+| G3 | **PASSED** under the user's 8 Dec definition (independent verification 2026-12-08): fresh clone of `6ad7cbe` on the RTX PRO 6000, 112 passed; laptop 112 passed on the same commit | 2026-12-08 | Hugging Face `lab/2026-12-08/` (HF commit ac8d882) = laptop `outputs/lab_evidence/lab/2026-12-08/` (`pytest.log`, `torch.txt`, `nvidia_smi.txt`, `job.log`); earlier evidence 2026-12-06 `phase0/molab_2026-12-06/` |
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
-| Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed) — lab-machine copy still to be regenerated and hash-checked | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
+| Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed); lab-machine copy regenerated 8 Dec, all 12 files byte-identical (verified) | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
@@ -22,6 +22,20 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — G3 PASSED under the 8 Dec definition (verified)
+- Independent verifier: PASS. Same commit `6ad7cbe` on laptop, GitHub and the lab's fresh clone (clean tree); lab 112 passed (`pytest.log`), laptop 112 passed (working tree and a clean export of the commit); GPU RTX PRO 6000 Blackwell, 97,887 MiB; torch 2.11.0+cu130 (lab) vs 2.11.0+cu128 (laptop), Muon on both; lab `manifest_lab.json` SHA-1s equal the laptop manifest for all 12 files; confirm SHA-256 equal; Hugging Face copies equal the laptop copies.
+- Verifier notes: (1) `data_hash_check.json` was written by a separate pair call, not by the job script; its result is backed by `manifest_lab.json` written by `make_data`. (2) `tests/test_monitor.py` has an uncommitted one-blank-line removal on the laptop that Claude did not make; left as is for the user. (3) The lab tests ran with `-p no:warnings` (no effect on pass/fail). (4) The Phase 0 smoke pipeline was not re-run on the current commit (last run 6 Dec on `213ea0b`); not part of the user's G3 definition; it will be re-run with the Phase 1.5 smoke check.
+- Lab machine: `HF_TOKEN` is not set (only the older `Marimo_lab` secret exists). The Hugging Face model repo `kabilash1/hint-latent-cot-runs` was not found from the laptop's account (no model repos listed). Both reported to the user.
+
+### 2026-12-08 — Lab session: G3 re-check, Muon, disk, data on the lab machine
+- molab paired (new session). Fresh `git clone` of GitHub, checked out the laptop's commit `6ad7cbe` (clean, no local changes); package installed with `--no-deps`. Job launched from a notebook cell as a background process (script `/marimo/lab_logs/lab_job_2026-12-08.sh`); a monitor cell shows its log.
+- Evidence written by code, uploaded to Hugging Face `lab/2026-12-08/` (HF commit ac8d882), copy on the laptop in `outputs/lab_evidence/lab/2026-12-08/`:
+  - `pytest.log`: **112 passed in 59.6 s** on the lab machine (same 112 as the laptop on the same commit).
+  - `torch.txt`: Python 3.13.11, torch **2.11.0+cu130**, CUDA 13.0, NVIDIA RTX PRO 6000 Blackwell Server Edition, **Muon present**. Laptop: torch 2.11.0+cu128, Muon present. Same PyTorch version; only the CUDA build differs.
+  - `make_data.log` (2 min 19 s on the lab machine) and `data_hash_check.json`: all six splits and all six diagnostics byte-identical to the laptop manifest; confirm SHA-256 `0095f8f6…15b7`; lab manifest records commit `6ad7cbe`.
+  - `nvidia_smi.txt`, `job.log`, `pip.log`.
+- Lab disk: the root filesystem reports a virtual 8 EB size (no usable limit); the host volume behind it shows 7.0 TB with 6.6 TB free, shared with other users, not a quota. 20 CPUs, 160 GB RAM. To be measured again before Phase 4.
 
 ### 2026-12-08 — Phase 1 exit gate PASSED; workflow restated
 - Independent re-verification (phase-verifier instructions): **PASS** on every Verify item, the bias audit, §3.2 "diagnostics from val structures" (all 6 × 2,000 map to val, 0 in other splits, topologies from val), unchanged split files and confirm hash, manifest provenance (commit 6ed8408), Hugging Face listing, guardrails; pytest 112 passed (laptop).
