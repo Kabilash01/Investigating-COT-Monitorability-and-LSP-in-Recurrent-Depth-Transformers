@@ -2,7 +2,7 @@
 
 Current phase: 1 — Data (not started; waiting for the user's go-ahead)
 Current milestone: M1.1
-Last updated: 2026-12-06 (commit 213ea0b + this update)
+Last updated: 2026-12-08
 
 ## Gates
 | Gate | Status | Date | Evidence |
@@ -21,6 +21,13 @@ Last updated: 2026-12-06 (commit 213ea0b + this update)
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — CLAUDE.md updated: latent-CoT refocus
+- The user replaced CLAUDE.md (8 Dec 2026, before any GPU training): new research questions (RQ1 latent CoT readability, RQ2 latent vs written CoT, RQ3 causality, D1 detection), new primary endpoint (Reader A `cmp` probe at T0, loop 2, `z_r2`, trained minus random-init AUROC, no-hint runs), new Section 3.7 (Readers A/B/C, erase/edit tests), new Phase 1.5 (paper-faithful architecture: RMSNorm, QK-norm, RoPE, SwiGLU, GQA, Muon — built into torch 2.11, checked), Phase 5–6 rewritten, Phase 9 now FineWeb and R-S1 = paper S-size (about 113M, 6+6 layers, 2 loops).
+- The pasted text was based on an older copy, so earlier agreed decisions were re-applied (each can be dropped if the user wishes): Section 0 item 3 ordering and item 7 (subagents); Section 4 hardware and 4.1 workflow (with the molab lesson: only source files survive, long jobs detached); Phase 1 bias audit; Phase 2 train-vs-val gap; R-G1 on `val` and R-G2 per split; ProsQA has no generator; GSM8K accuracy-only; tokenizing on the laptop; Phase 9X optional extensions (the pasted text said "Dropped" again; the user had asked to restore them on 5 Dec); `audit.py`/`audit_data.py` in Section 5; `huggingface_hub` in Section 4.
+- `docs/PREREGISTRATION.md` change log: 2026-12-08 row for the primary-endpoint change (no results seen).
+- R0 documents are now out of date (they plan FineWeb-Edu and a 150M model; the new text says FineWeb and about 113M S-size) and must be revised before the user approves them.
+- Current phase unchanged: 1 — Data, M1.1, waiting for the user's go-ahead. Phase 1.5 (new) follows Phase 1.
 
 ### 2026-12-06 — Phase 0 exit gate G3 PASSED
 - Independent re-verification (phase-verifier instructions): PASS. RTX PRO 6000 shown by `outputs/phase0_molab/gpu.json` and `nvidia_smi.txt`; 109 passed there (`pytest.log`, commit `db7b758`) and on the laptop; code identical across `213ea0b`, `db7b758` and HEAD; confirm untouched; thresholds unchanged. The Hugging Face originals were then compared with the laptop copies after the user logged in to Hugging Face on the laptop: `gpu.json`, `nvidia_smi.txt` and `pytest.log` match exactly. Laptop smoke outputs (`outputs/phase0_smoke/`, `outputs/runs/smoke-umolt-s0/`) uploaded to `phase0/laptop_2026-12-06/` on Hugging Face.

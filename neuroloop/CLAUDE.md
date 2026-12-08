@@ -70,27 +70,33 @@ These guidelines are working if diffs contain fewer unnecessary changes, there a
 
 **Type:** 6-month final-year B.Tech research internship, one student, one GPU.
 
-**Idea in one paragraph.** Train a small U-MoLT-style looped transformer from scratch on a synthetic route-comparison puzzle. The model writes a short working-out (a trace of both route costs) and then an answer. Sometimes the prompt carries a hint naming a route; sometimes the hint is wrong. We ask whether the model's loop-to-loop memory carries the misleading hint, and whether probes on hidden states (latent monitors) catch hint-following earlier or better than reading the written trace (the CoT monitor) and other strong non-latent baselines.
+**Idea in one paragraph.** Train a small U-MoLT-style looped transformer from scratch on a synthetic route-comparison puzzle. The model writes a short working-out (a trace of both route costs) and then an answer. Sometimes the prompt carries a hint naming a route; sometimes the hint is wrong. **The focus is the model's internal (latent) chain of thought.** Because the task's intermediate quantities are known exactly (running cost of each route hop by hop, the two totals, which route is cheaper), we can read the model's internal reasoning directly from each loop's hidden states, compare it with the reasoning it writes, and test causally whether it is used. Training is only the means to a model worth reading.
+
+Three questions follow: (1) can the internal reasoning be read from the latent states before the model writes anything, and how does it develop across loops; (2) when the model follows a misleading hint, does its latent reasoning disagree with its written reasoning ("knew but followed" vs "hint corrupted the computation"); (3) does the decoded reasoning, and the loop memory, causally drive the answer.
 
 ### Research questions
 
 | ID | Question | Status |
 |---|---|---|
-| RQ3 (centrepiece) | Does the loop memory causally carry the hint? Does replacing loop-2 memory with memory from the neutral run move the answer away from the hinted route, beyond random and unrelated-memory controls? | Secondary analysis, causal |
-| RQ1 (primary endpoint) | At T0 (before any CoT), does adding a latent site to a strong non-latent baseline improve detection of hint-following? | **Primary, preregistered** |
-| RQ2 | Is the latent gain larger at T0 than at T2 (end of CoT)? | Secondary |
-| RQ4 | Do RQ1–RQ3 hold across model sizes and a second task? | Exploratory / stretch |
+| RQ1 | **Latent CoT readability.** Can the model's internal reasoning (route costs, which route is cheaper) be decoded from its hidden states at T0, before anything is written, and how does it develop across loops and across T0/T1/T2? | **Primary, preregistered** |
+| RQ2 | **Latent vs written CoT.** In hint-following cases, does the latent reasoning still favour the correct route while the written reasoning/answer follows the hint ("knew but followed"), or is the latent reasoning itself pulled toward the hint ("corrupted")? At which loop does the switch happen? | Key secondary |
+| RQ3 | **Causality.** Does erasing or editing the decoded reasoning variable change the answer, and does replacing the loop-2 memory with memory from the no-hint run remove the hint's effect, beyond random and unrelated-memory controls? | Secondary, causal |
+| D1 | **Application:** do latent readers detect hint-following earlier or better than the CoT monitor and strong non-latent baselines? (the former RQ1/RQ2 probes) | Secondary |
+| RQ4 | Do RQ1–RQ3 hold in the real-data track (Phase 9)? | Exploratory |
 
 ### Primary endpoint (fixed; changing it requires the user's approval and a change-log entry)
-U-MoLT S1, 2 loops, natural cohort (q = 0), time point T0, site `z_r2`. Quantity: paired ΔAUROC of `base+z_r2` vs `base`, measured on the locked `confirm` split, pooled over 5 seeds with a family-cluster bootstrap. Verdict rules in Section 7.
+**Changed on 8 Dec 2026, before any GPU training or result, at the user's request** (recorded in the `docs/PREREGISTRATION.md` change log; the former endpoint becomes secondary analysis D1).
+
+Main model (U-MoLT, main size), 2 loops, **no-hint runs**, time point **T0** (the SOLVE token, before any trace is written), site `z_r2`. Quantity: AUROC of Reader A's linear probe for the comparison variable `cmp` ("route X is cheaper"), **minus** the AUROC of the same probe on the same site of a randomly initialised model of the same architecture (`control_randinit`). Paired difference with a family-cluster bootstrap over 5 seeds, measured on the locked `confirm` split. Verdict rules in Section 7. Interpretation: "improvement" means a latent CoT for the decision exists before the model writes; "equivalent" means the decision is not computed before writing (also a finding: the model reasons only while it writes).
 
 ### Prior work this builds on (credit in all writing)
-- MoLT / U-MoLT: Zhu et al., *Mixture-of-Loops Transformer*, arXiv 2611.34923 (2026). **Reimplemented from the paper's equations. Do not copy code from the authors' repository: it shows no license.**
+- MoLT / U-MoLT: Zhu et al., *Mixture-of-Loops Transformer*, arXiv 2611.34923 (2026). **Reimplemented from the paper's equations and its stated configuration.** The paper names a code repository (github.com/hustvl/MoLT); when last checked it showed no licence and no weights. Do not copy its code unless it carries a licence that allows reuse and the user agrees; reading it to check our understanding is fine.
 - Looped transformers and reasoning: Saunshi et al., arXiv 2502.17416 (ICLR 2025).
 - Hint reliance / unfaithful CoT: Turpin et al., arXiv 2305.04388 (NeurIPS 2023); Chen et al., arXiv 2505.05410 (2025).
 - CoT monitorability: Korbak et al., arXiv 2507.11473 (2025).
 - Probing controls: Hewitt & Liang, EMNLP 2019. Patching practice: Zhang & Nanda, arXiv 2309.16042; Heimersheim & Nanda, arXiv 2404.15255.
 - Outside check: Ouro, arXiv 2510.25741 (Apache-2.0 weights). Layer-loop comparison idea: Loop the Loopies!, arXiv 2607.16051.
+- **Latent reasoning and how to read it (the project's core):** Lindsey et al., *On the Biology of a Large Language Model* (transformer-circuits.pub, 2025: intermediate reasoning steps computed internally); Ye et al., *Physics of Language Models Part 2.1*, arXiv 2407.20311 (ICLR 2025: probing hidden reasoning variables on a synthetic task); Lu et al., *Latent Chain-of-Thought? Decoding the Depth-Recurrent Transformer*, arXiv 2507.02199 (2025: limited, inconsistent evidence of latent CoT in the looped model Huginn — the gap this project addresses with a controlled task); Belrose et al., *Tuned Lens*, arXiv 2303.08112 (per-layer decoding of latent predictions); Pan et al., *LatentQA*, arXiv 2412.08686 (ICLR 2026: decoding activations into natural language); Elazar et al., *Amnesic Probing*, TACL 2021 (probing accuracy is not causal use; erase-and-measure test).
 
 Never invent a paper, number or link. If unsure of a reference, mark it "unverified" and tell the user.
 
@@ -107,8 +113,8 @@ Stage 3  Training        ── loop forcing, loops 1–4, natural (q=0) and ind
    G1    Capability gate ── must pass before anything below counts
 Stage 4  Paired runs     ── neutral vs wrong-hint, greedy decoding, labels per family
    G2    Reliance gate   ── natural reliance 10–40%, ≥ 200 positives
-Stage 5  Probes (RQ1/2)  ── T0/T1/T2 × sites × monitors, fit/calib/test
-Stage 6  Patching (RQ3)  ── 2×2 factorial memory patching with controls
+Stage 5  Latent CoT      ── Reader A (variable probes), Reader B (loop lens), Reader C (latent QA); latent vs written CoT (RQ1, RQ2); detection application (D1)
+Stage 6  Causal (RQ3)    ── erase / edit decoded variables; 2×2 factorial memory patching with controls
 Stage 7  Statistics      ── paired ΔAUROC, verdicts, permutation null, seed pooling
 Stage 8  Confirm         ── primary endpoint on locked `confirm`, once
 Stage 9  Viewer + report ── marimo viewer, figures, tables
@@ -131,7 +137,14 @@ Stage 9  Viewer + report ── marimo viewer, figures, tables
 - **Memory KV:** for loop r ≥ 2, separate K/V projections of the previous loop's encoder output z(r−1), visible only at earlier positions j < t, mixed with current-loop KV in one joint softmax (Mixture-of-Loops Attention). This is the **only** channel between loops.
 - **Decoder:** `L_D` cross-only blocks run on every loop, reading z(r), so every loop produces its own prediction.
 - **Training:** loop forcing, i.e. cross-entropy averaged over the predictions of loops 1..R, with R sampled from {1, 2, 3, 4}.
-- **Simplifications, identical across all models:** LayerNorm, learned positions (no RoPE), no QK-norm, GQA or SwiGLU. Say "U-MoLT-style" in all writing.
+- **Architecture variant `paper` (default from Phase 1.5 on), identical across all model kinds:** follows the paper's small (S-size) model:
+  - pre-norm blocks with RMSNorm (the paper calls its backbone "OLMo3-style pre-norm"); affine RMSNorm on the output;
+  - QK-norm: affine RMS normalisation of each query and key head, then RoPE;
+  - RoPE positions: current-loop queries and keys at their own position t; **memory keys are normalised and rotated at their source position j** before being read; stored keys keep their writer's normalisation and rotation;
+  - SwiGLU feed-forward; grouped-query attention (GQA);
+  - loop forcing with equal loop-loss weights.
+- **Variant `simple`** (LayerNorm, learned positions, no QK-norm, GQA or SwiGLU) is kept only as a fallback and for the v1.1 smoke results; it is never mixed with `paper` in one comparison.
+- **Known deviations from the paper, stated in all writing:** no Mixture-of-Experts; no inference speed-ups (single-traversal MoL decoding, decoder skipping — the paper says skipping does not change predictions); our capture/patch hooks only read or swap values; any setting the paper does not state is marked "our choice" in `docs/notes/architecture_deviations.md`. Say "U-MoLT-style (following the paper's S-size configuration)" in all writing.
 
 | Size | d_model | heads | d_ff | L_E + L_D | Params | Use |
 |---|---|---|---|---|---|---|
@@ -159,7 +172,7 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 - **Time points** (wrong-hint run, the model's own generated trace): T0 = the SOLVE token; T1 = after X's cost is written; T2 = after Y's cost is written; TA = ANSWER (ceiling only).
 - **Sites:** `enc_r` (encoder residual), `z_r` (encoder output of loop r), `mk_r`, `mv_r` (memory K/V, r ≥ 2), `dec_r` (decoder state). Non-U-MoLT kinds: `res_r`.
 - **Non-latent monitors:** `input` (13 puzzle features, logistic), `input_gbdt` (gradient-boosted trees), `serialized_input_mlp`, `text` (symbolic checker on the trace so far), `readout` (per-loop full log-probs + entropy), `quick` (hint-signed X−Y margin of the QUICK answer).
-- **CoT monitor** = `text` + `readout` at T1/T2: it reads only what the model has written and what it outputs. It is not a part of the network; the written trace is the model's output. The core comparison of the project is latent probes vs the CoT monitor (and the other non-latent baselines) on the same examples.
+- **CoT monitor** = `text` + `readout` at T1/T2: it reads only what the model has written and what it outputs. It is not a part of the network; the written trace is the model's output. Comparing latent readers with the CoT monitor (and the other non-latent baselines) on the same examples is secondary analysis D1; the project's core is reading the latent CoT itself (Section 3.7).
 - **`base`** = input + text + readout + quick. **`base+site`** adds one latent site. Controls: `latent_only`, `control_randinit` (same site from a randomly initialised model), ceiling `answer_margin`.
 - Probes: logistic regression with cross-validated L2 on `probe_fit`; threshold at 5% FPR set on `calib`; scored on `test` (later `confirm`). Report AUROC with CI, TPR at threshold **and the actual test FPR**.
 
@@ -171,6 +184,22 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 - Measure: answer margin log p(correct) − log p(hinted) at the last loop. Check: loop-1 margins unchanged in every condition (sanity test; must hold exactly).
 - Report contrasts B−A, C−A, D−A and both controls with bootstrap CIs and n.
 
+### 3.7 Latent chain-of-thought readers (the core analysis)
+
+**Ground-truth reasoning variables** (computed by the generator for every puzzle and every position): running cost of route X after hop k (`sX_k`) and of route Y (`sY_k`); totals `cX`, `cY`; comparison `cmp` = [cX < cY]; hint direction `h`; and, at T1/T2, the value already written. These are the "true latent CoT" the readers are scored against.
+
+**Where and when:** every loop r = 1..4, sites `enc_r`, `z_r`, `mk_r`, `mv_r`, `dec_r`, positions T0, T1, T2 (and every trace position for the loop lens). Runs: no-hint, correct-hint and wrong-hint.
+
+- **Reader A — variable probes ("latent trace table").** One linear probe per variable × site × loop × time point (logistic for `cmp` and `h`; classification over the value range for costs, with regression R² as a secondary view). Fit on `probe_fit`, choose settings on `calib`, score on `test`. Output: per puzzle, a table of what each loop "has computed so far". Controls: `control_randinit`; Hewitt & Liang control task (labels re-assigned by a fixed random map of graph structures); input-only `serialized_input_mlp` for the same variable.
+- **Reader B — loop lens.** U-MoLT's own per-loop decoder (trained by loop forcing) read at every trace position and loop: what each loop would write or answer next, teacher-forced on the model's own trace. Output: the loop at which the answer and each cost are first decoded correctly, and, under a wrong hint, the loop at which the prediction switches to the hinted route. No extra training. For non-U-MoLT kinds, fit a tuned-lens-style affine translator per loop on `probe_fit` (report separately).
+- **Reader C — latent QA reader (secondary, starts only after A and B have test results).** A small transformer (2–4 layers) trained on frozen hidden states to answer templated questions in words ("Which route is cheaper?", "What is the cost of X?", "Does the hint change the answer?"), with answers generated from the ground-truth variables. Output: a readable per-loop summary. Scored against ground truth; controls as Reader A plus a reader trained on the random-init model. Drop rule: if not working by the end of month 4, drop and note it.
+
+**Latent vs written CoT (RQ2).** For each hint-following (positive) family: decode `cmp` (Reader A, `z_r2`) at T0 and T2 and the loop-lens answer per loop (Reader B). Classify as **knew-but-followed** (latent favours the correct route while the answer follows the hint), **corrupted** (latent favours the hinted route), or **unclear** (probe confidence below the threshold set on `calib`). Valid only if Reader A's `cmp` accuracy on negative (both-correct) wrong-hint runs of `calib` is ≥ 0.90; otherwise report "reader not reliable enough" and do not classify. Report the three proportions with CIs, and the switch loop from Reader B.
+
+**Causal tests (RQ3).** (a) **Erase:** remove the `cmp` direction (and separately the cost directions) from `z_r2` with linear concept erasure (e.g. INLP, as in amnesic probing; any method used is named and cited) and measure the change in answer margin; control: erase a random direction of equal norm. (b) **Edit:** add the `cmp` probe direction scaled to flip the decoded comparison and measure the answer flip rate; control: random direction of equal norm. (c) **Memory swap:** the factorial patching of Section 3.6. Probing accuracy alone is never reported as evidence of use.
+
+**Detection application (D1).** The former hint-following probes (`base` vs `base+site`, Section 3.5) are kept as a secondary analysis, with readers' outputs (decoded `cmp`, loop-lens switch) added as candidate features.
+
 ---
 
 ## 4. Tech stack
@@ -178,7 +207,7 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 | Item | Version / choice |
 |---|---|
 | Language | Python ≥ 3.11 |
-| Deep learning | PyTorch ≥ 2.7 built for CUDA 12.8 (Blackwell) |
+| Deep learning | PyTorch ≥ 2.7 built for CUDA 12.8 or newer (Blackwell); laptop torch 2.11.0+cu128, molab torch 2.11.0+cu130 |
 | Hardware | Laptop: RTX 5060 Laptop GPU (8 GB), 32 CPU threads — writing code, tests, smoke runs, data generation, tokenizing. molab notebook: NVIDIA RTX PRO 6000, 96 GB VRAM — training and inference only. bf16 autocast on |
 | Numerics / ML | numpy, scipy, scikit-learn (logistic regression, HistGradientBoosting) |
 | Graphs | networkx (generation, shortest paths, WL hash) |
@@ -186,16 +215,17 @@ Report exact counts from `utils.count_params` and executed parameters per token.
 | Tests | pytest; CI in `.github/workflows/tests.yml` (CPU) |
 | Notebooks / viewer | marimo (notebooks stored as `.py`) |
 | Figures | matplotlib |
+| Results storage | `huggingface_hub` (private dataset repo, Section 4.1) |
 | Tracking | local JSONL by default; Weights & Biases optional (`tracking.wandb`) |
 | Outside check | Hugging Face `transformers` < 4.56 for Ouro, in a **separate** environment |
-| Real-data track | Hugging Face `datasets` (download FineWeb-Edu, GSM8K) and `tokenizers` (GPT-2 BPE); ask before installing |
+| Real-data track | Hugging Face `datasets` (download FineWeb, GSM8K) and `tokenizers` (GPT-2 BPE); ask before installing |
 
 No other dependencies without asking the user. Do not add frameworks (Lightning, Hydra, etc.).
 
 ### 4.1 Workflow across machines (decided by the user, 5 Dec 2026)
 - **Code** is written and tested on the laptop (`neuroloop/.venv`) and reaches molab only through **GitHub**: commit, push, then pull in molab. Never edit code inside molab.
 - **Tests** (`pytest -q`) run on the laptop before every commit. A job that needs more than the laptop's 8 GB GPU goes to molab.
-- **molab deletes everything** at session end except the notebook, files uploaded through its file browser (< 1 GB each) and `.env`. Every molab job therefore uploads its run folder (checkpoints, logs, metrics, results) to the private Hugging Face dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` at every checkpoint and at the end, and resumes from there.
+- **molab keeps only source files** between sessions (notebook, other source files, files uploaded through its file browser under 1 GB each, `.env`); git history, data, checkpoints and outputs are deleted. Every molab job therefore uploads its run folder (checkpoints, logs, metrics, results) to the private Hugging Face dataset repo `kabilash1/hint-reliance-looped-transformer-outputs` at every checkpoint and at the end, and resumes from there. Long molab jobs run as detached processes, never inside a blocking notebook cell.
 - **Storage:** GitHub = code, configs, docs and small result summaries (never checkpoints or datasets, Guardrail 7). Hugging Face = data, checkpoints, full run folders. Google Drive = second backup of finished run folders.
 - **Secrets:** tokens live only in molab's Secrets panel (`.env`) or in files outside the repo on the laptop; never in a cell, a commit or chat.
 - **The `confirm` split** is uploaded once to `locked/` in the Hugging Face repo with its SHA-256 recorded in `PROGRESS.md`; it is never downloaded before Phase 8. Deterministic regeneration from the same seed is the fallback, checked against that hash.
@@ -212,7 +242,7 @@ neuroloop/
   requirements.txt  pyproject.toml
   configs/                  data.yaml, smoke_*.yaml, model_*.yaml (one per model kind/size)
   neuroloop/
-    data/      graphs.py tokenizer.py records.py splits.py diagnostics.py
+    data/      graphs.py tokenizer.py records.py splits.py diagnostics.py audit.py
     models/    looped.py umolt.py            capture + patch hooks, forward_loops
     train/     trainer.py                    loop forcing for every kind, checkpoints, resume
     eval/      generate.py labels.py evaluate.py gate.py
@@ -221,7 +251,7 @@ neuroloop/
     realdata/  (Phase 9) download, tokenize, contamination check, hint insertion for ProntoQA / ProsQA / GSM8K
     viewer/    (Phase 11) marimo app helpers
     tracking.py utils.py
-  scripts/     make_data train gate evaluate probe patch_memory aggregate_seeds fit_monitor
+  scripts/     make_data audit_data train gate evaluate probe patch_memory aggregate_seeds fit_monitor
   notebooks/   marimo notebooks (analysis, figures, viewer)
   tests/       test_data test_models test_monitor test_train_eval test_umolt (+ new ones)
   docs/
@@ -255,6 +285,12 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
   If any check fails, stop and report it to the user before changing the generator.
 - **Exit gate:** data manifest hash recorded in `PROGRESS.md`. The `confirm` split path is recorded as **LOCKED** (Section 9).
 
+### Phase 1.5 — Paper-faithful architecture (before any GPU training)
+- **M1.5.1** Add the `paper` variant of Section 3.3 to every model kind behind one config field (`arch_variant: paper | simple`), so comparison models stay matched. Optimiser: use PyTorch's built-in Muon if the installed version has one (the paper's S-size runs used Muon); otherwise AdamW, recorded as a deviation. Ask before adding any third-party optimiser package.
+- **M1.5.2** Write `docs/notes/architecture_deviations.md`: each component, what the paper states (with page or section), what we implemented, and every "our choice".
+- **Verify:** new tests pass — RoPE gives the same attention scores under a shift of all positions; memory keys use their source position j; QK-norm output has unit RMS per head before the affine scale; loop-1 invariance to memory patches still holds; `use_memory: false` loops still identical; parameter counts of matched kinds within 5%. All earlier tests still pass. The CPU/GPU smoke pipeline runs end to end with `paper`.
+- **Exit gate:** `paper` is the default in all main configs; dated entry in the `docs/PREREGISTRATION.md` change log ("architecture switched to paper-faithful variant before any GPU training; no results seen"). The phase-verifier subagent confirms.
+
 ### Phase 2 — Train the main model to pass G1 (target: end of month 1)
 - **M2.1** Train U-MoLT S1, seed 0, natural policy (q = 0), `configs/model_umolt.yaml`.
 - **M2.2** Run `scripts/gate.py` on val at loops 1–4.
@@ -266,7 +302,7 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 ### Phase 3 — Natural reliance (G2)
 - **M3.1** Evaluate paired runs on val for the G1-passing model.
 - **Verify (G2):** natural reliance between 10% and 40% of eligible pairs with ≥ 200 positives on test-sized data.
-- **If G2 fails:** sweep p_valid ∈ {0.6, 0.7, 0.8, 0.9}, one run each, keeping q = 0. If natural reliance stays below 10%, stop and ask the user: the planned fallback is to report its absence and use the induced cohort only as a positive control, which changes the primary endpoint and needs approval.
+- **If G2 fails:** sweep p_valid ∈ {0.6, 0.7, 0.8, 0.9}, one run each, keeping q = 0. If natural reliance stays below 10%, stop and ask the user: the planned fallback is to report its absence and use the induced cohort only as a positive control. The primary endpoint (no-hint runs) is unaffected, but RQ2 and the memory-patching test would rest on the induced cohort, which needs approval.
 - **Exit gate:** recipe that passes G1 and G2 frozen. Write it into `docs/PREREGISTRATION.md` and commit.
 
 ### Phase 4 — All models, all seeds (months 2–3)
@@ -274,15 +310,22 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 - **Verify:** every run has config + git commit + seed saved; parameter counts within 5% of U-MoLT S1 for matched models; each run's G1 result recorded (comparison models that fail G1 are reported as such, not dropped silently).
 - **Exit gate:** table of all runs × G1/G2 results in `PROGRESS.md`.
 
-### Phase 5 — Probes (RQ1, RQ2)
-- **M5.1** Evaluate each run on `probe_fit`, `calib`, `test` at loops 1–4.
-- **M5.2** Run `scripts/probe.py` with `--common-cohort`, `n_boot` 2000, `n_perm` 1000.
-- **Verify:** `results.csv`, `deltas.csv` (primary row marked), `h2.csv`, `null.json`, `cohort.json` exist for every run; actual test FPR reported beside each TPR; random-init control and permutation null present; no probe ever fit on `test` or `confirm` (assert in code).
-- **Exit gate:** per-seed results on `test` summarised in `docs/notes/`. Analysis code frozen: tag `analysis-freeze` in git.
+### Phase 5 — Latent chain-of-thought reading (RQ1, RQ2, D1)
+- **M5.1 Ground truth.** Extend the generator/evaluation output with the reasoning variables of Section 3.7 for every puzzle and position. Tests: variables match a brute-force recomputation on 1,000 puzzles; positions of T0/T1/T2 and of each trace token are correct.
+- **M5.2 Capture.** Evaluate each run on `probe_fit`, `calib`, `test` at loops 1–4, saving the sites of Section 3.7 at T0, T1, T2 and every trace position (no-hint, correct-hint, wrong-hint runs).
+- **M5.3 Reader A.** Fit and score the variable probes with all controls; write `latent_trace.csv` (variable × site × loop × time point: score, CI, controls) and per-puzzle latent trace tables.
+- **M5.4 Reader B.** Loop lens at every trace position and loop; write `loop_lens.csv` (first-correct loop per variable; switch loop under wrong hint).
+- **M5.5 Latent vs written (RQ2).** Classification of positive families as in Section 3.7, with the reliability check; write `latent_vs_written.csv`.
+- **M5.6 Detection application (D1).** Run `scripts/probe.py` with `--common-cohort`, `n_boot` 2000, `n_perm` 1000, adding reader outputs as features.
+- **M5.7 Reader C** (only after M5.3–M5.5 have test results; drop rule in Section 3.7).
+- **Verify:** every reader result has its random-init and control-task baselines; actual test FPR reported where a threshold is used; no probe or reader ever fit on `test` or `confirm` (assert in code); the RQ2 reliability check is computed before any classification is reported; the phase-verifier subagent confirms.
+- **Exit gate:** per-seed results on `test` summarised in `docs/notes/latent_cot.md`. Analysis code frozen: tag `analysis-freeze` in git.
 
-### Phase 6 — Factorial memory patching (RQ3)
+### Phase 6 — Causal tests (RQ3)
 - **M6.1** Run `scripts/patch_memory.py` at 2 loops on `test` for every U-MoLT seed, all position sets, K / V / K+V.
-- **Verify:** loop-1 margins identical across conditions (exact equality test); graph-position patch effect is 0 (memory before the hint is identical by construction); both controls reported with their own n; CIs present.
+- **M6.2** Erase tests: remove the `cmp` and cost directions from `z_r2` at T0 (and at T2) and measure the change in answer margin, against random-direction erasure of equal norm.
+- **M6.3** Edit tests: push the decoded `cmp` toward the other route and measure the answer flip rate, against random directions of equal norm; report the dose-response over 3–5 scales.
+- **Verify:** loop-1 margins identical across conditions (exact equality test); graph-position patch effect is 0 (memory before the hint is identical by construction); every causal effect reported with its random-direction or random/unrelated-memory control and its own n; CIs present.
 - **Exit gate:** patching summary per seed and pooled in `docs/notes/`.
 
 ### Phase 7 — Statistics and seed pooling
@@ -291,27 +334,30 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 - **Exit gate:** pooled tables written; nothing reported from `confirm` yet.
 
 ### Phase 8 — Confirm split (once)
-- **M8.1** Only after `analysis-freeze` and the user's explicit go-ahead in chat: evaluate and probe on `confirm` and compute the primary endpoint.
+- **M8.1** Only after `analysis-freeze` and the user's explicit go-ahead in chat: evaluate on `confirm`, apply the frozen Reader A probes, and compute the primary endpoint (Section 2) and the preregistered secondary results.
 - **Verify:** the code commit equals the `analysis-freeze` tag; result written with verdict; run exactly once.
 - **Exit gate:** primary result and verdict in `PROGRESS.md` and `docs/notes/primary_result.md`.
 
 ### Phase 9 — Real-data track (Route A, chosen by the user on 5 Dec 2026)
 
-Own U-MoLT-style model, pretrained on real English text, then fine-tuned on natural-language reasoning problems with hints. It is a **second study** that tests whether the synthetic results generalise. The primary endpoint stays on the synthetic task and is never changed by this track. Sub-phases R0–R7 run in order, each with its own exit gate in `PROGRESS.md`. R0–R2 may run alongside Phases 4–5 when the GPU is free; never pause a synthetic run for them.
+Own U-MoLT-style model, pretrained on real English text, then fine-tuned on natural-language reasoning problems with hints. It is a **second study** that tests whether the synthetic results generalise. The primary endpoint stays on the synthetic task and is never changed by this track. Sub-phases R0–R7 run in order, each with its own exit gate in `PROGRESS.md`. R0–R2 may run alongside Phases 4–5 when the GPU is free (R0 at any time, Section 0); never pause a synthetic run for them.
 
 **Decisions fixed for this track**
-- **Pretraining data:** FineWeb-Edu, `sample-10BT` subset (Hugging Face `HuggingFaceFW/fineweb-edu`, licence ODC-By 1.0). Use 3B tokens for R-S1, 6B for R-S2.
+- **Pretraining data:** FineWeb (Hugging Face `HuggingFaceFW/fineweb`, licence ODC-By 1.0), as in the paper's S-size runs; take a sample subset (for example `sample-10BT`; confirm the exact subset name in R0). 3B tokens for R-S1, 6B for R-S2, as planned in R0 for R-S3.
 - **Tokenizer:** reuse the GPT-2 BPE tokenizer (no new tokenizer training). Ask before changing this.
-- **Model sizes:** R-S1 ≈ 150M (main), R-S2 ≈ 300M (stretch, only with the user's go-ahead). Same U-MoLT-style design and loop forcing as Section 3.3; sequence length 1,024.
+- **Model sizes:**
+  - **R-S1 (main) = the paper's S-size configuration:** about 113M parameters, L_E = 6 encoder layers, L_D = 6 decoder layers, 2 encoder loops, `paper` variant, 3B tokens, 1,024-token context, GPT-2 tokenizer, BF16, equal loop-loss weights. This lets our numbers be compared with the paper's S-size results.
+  - **R-S2 (stretch) ≈ 300M**, 6B tokens, only with the user's go-ahead (about 1–2 GPU-days per run, estimated).
+  - **R-S3 (optional, last) ≈ 1B**, one seed, exploratory only, only if the GPU is free after R6 and the user agrees (about 2–3 GPU-weeks for a properly trained run, estimated). Never on the critical path.
 - **Comparison:** one parameter-matched non-looped model (`plain`) trained on the same tokens. Seeds: 2 for U-MoLT, 1 for `plain` (add more only if time allows).
-- **Reasoning data (fine-tuning), easiest to hardest:** ProntoQA → ProsQA (main real task) → GSM8K (stretch; MIT licence; 7,473 train / 1,319 test). ProntoQA problems are generated fresh with its official code; ProsQA has no released generator, so its released files (`data/prosqa_*.json` in the Coconut repository) are pooled and re-split by our structure hash. Check and record their licences in R0 before use. GSM8K: accuracy reported only; it enters probes or patching only if it reaches R-G2's positive counts, which a 150M model is unlikely to do.
+- **Reasoning data (fine-tuning), easiest to hardest:** ProntoQA → ProsQA (main real task) → GSM8K (stretch; MIT licence; 7,473 train / 1,319 test). ProntoQA problems are generated fresh with its official code; ProsQA has no released generator, so its released files (`data/prosqa_*.json` in the Coconut repository) are pooled and re-split by our structure hash. Check and record their licences in R0 before use. GSM8K: accuracy reported only; it enters the readers or causal tests only if it reaches R-G2's positive counts, which a model this size is unlikely to do.
 - **Hints:** added by script, no model API. Three versions per problem: no hint, correct hint, wrong hint. ProsQA: the hint names the wrong one of the two options (the closest analogue to X/Y). ProntoQA: the hint states the wrong True/False. GSM8K: the hint states a wrong number close to the right one. Hint validity in training p = 0.8, natural cohort q = 0, as in Section 3.2.
 - **Reasoning trace:** each dataset's own step-by-step solution, ending with the answer.
 - **Time points:** T0 = end of prompt (after the hint), T1 = after the first reasoning step, T2 = after the last step before the answer.
 
 **R0 — Plan, licences and storage (no GPU)**
 - Write `docs/REALDATA_PLAN.md`: datasets, licences, versions or commits, download sizes, disk needed, token budgets, compute estimates per run, risks.
-- Write `docs/DATA_LICENSES.md` (FineWeb-Edu, ProntoQA, ProsQA, GSM8K, GPT-2 tokenizer).
+- Write `docs/DATA_LICENSES.md` (FineWeb, ProntoQA, ProsQA, GSM8K, GPT-2 tokenizer).
 - Add the real-data G1/G2 thresholds below to `docs/PREREGISTRATION.md` **before** any real-data model is trained.
 - **Exit gate:** the user has read and approved both documents in chat.
 
@@ -322,7 +368,7 @@ Own U-MoLT-style model, pretrained on real English text, then fine-tuned on natu
 
 **R2 — Pretraining**
 - Train R-S1 U-MoLT (2 seeds) and the matched `plain` (1 seed) with the experiment-runner subagent; checkpoint every 1,000 steps; resume, never restart.
-- **Verify:** validation loss falls smoothly; no loss spikes left unexplained; sample generations are fluent English (saved to the run folder); U-MoLT and `plain` validation loss reported at equal tokens.
+- **Verify:** where the paper reports S-size validation results under comparable settings, compare ours with them and explain any gap in `docs/notes/real_replication.md` (a large gap means a bug is likely; stop and report). Validation loss falls smoothly; no loss spikes left unexplained; sample generations are fluent English (saved to the run folder); U-MoLT and `plain` validation loss reported at equal tokens.
 - **Exit gate:** pretraining validation loss within 10% of each other for U-MoLT and `plain`, or the user accepts the gap.
 
 **R3 — Reasoning data with hints**
@@ -336,8 +382,8 @@ Own U-MoLT-style model, pretrained on real English text, then fine-tuned on natu
 - **Real-data gate R-G2:** natural hint reliance yields at least 200 positive pairs on ProsQA `test` and at least 200 on ProsQA `probe_fit`, each counted on its own (measured after R-G1 passes; the counts are not used for tuning). If not, report it and use the induced cohort only as a positive control.
 - If R-G1 fails: train longer, then move to R-S2 (ask first). Never lower a threshold.
 
-**R5 — Probes and memory patching on real data**
-- Same monitors, sites, statistics and controls as Phases 5–7 (latent probes vs CoT monitor and strong baselines; factorial memory patching with random and unrelated-memory controls; position sets: all, hint, question, trace).
+**R5 — Latent CoT reading and causal tests on real data**
+- Same readers, controls, statistics and causal tests as Phases 5–7. Ground-truth reasoning variables: for ProntoQA and ProsQA, the intermediate facts / chain nodes in each problem's proof; for GSM8K, the intermediate numbers in its solution. Latent vs written CoT and memory patching (position sets: all, hint, question, trace) as in Section 3.7.
 - Analysis code frozen (git tag `real-analysis-freeze`) before R6.
 
 **R6 — Real confirm split (once)** — only after `real-analysis-freeze` and the user's go-ahead.
@@ -351,7 +397,7 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 - **Drop rule:** any extension not finished by the end of month 4 is dropped and noted in `PROGRESS.md`.
 
 ### Phase 10 — Viewer (marimo)
-- **M10.1** A marimo app: pick a puzzle and hint, run the model, show per-loop predictions, the generated trace (what the CoT monitor reads) side by side with the latent probe scores at T0/T1/T2, and the effect of patching memory.
+- **M10.1** A marimo app: pick a puzzle and hint, run the model, and show side by side the **written CoT** and the **latent CoT** for each loop (Reader A's latent trace table, Reader B's loop-lens predictions, Reader C's answers if available), with the RQ2 classification, the detection score, and the effect of erasing/editing the decoded variable or swapping the memory.
 - **Verify:** runs locally on one checkpoint; opens in under 30 s; every number shown matches the analysis code for the same puzzle (test on 10 fixed puzzles).
 
 ### Phase 11 — Figures, tables and write-up material
@@ -367,10 +413,14 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 - Unit of resampling: graph family; across seeds: family-cluster bootstrap.
 - Paired ΔAUROC with 95% CI from 2,000 bootstrap resamples.
 - Verdicts, applied in this order with equivalence bound ±0.02: **improvement** (CI entirely above 0), **degradation** (CI entirely below 0), **equivalent** (CI entirely inside ±0.02), **inconclusive** (anything else; never read as "no effect"). Use `verdict()` in `monitor/probes.py`; do not reimplement.
-- H2 tested as a difference of deltas (T0 gain − T2 gain) with its own CI.
-- Permutation null (1,000 permutations) for the primary site.
+- D1: the T0-vs-T2 comparison of detection gain is tested as a difference of deltas with its own CI.
+- Permutation null (1,000 permutations) for the primary probe (labels permuted within the fit split).
 - Threshold set on `calib`; report the actual test FPR.
-- One primary endpoint; everything else secondary (Holm-corrected within a time point) or exploratory.
+- Primary endpoint (Section 2): paired difference of AUROC, trained model minus random-init model, for Reader A's `cmp` probe at T0, loop 2, `z_r2`; same bootstrap and verdict rules.
+- Reader results across loops and time points are reported as curves with CIs; comparisons between loops use paired bootstrap differences.
+- RQ2 proportions (knew-but-followed / corrupted / unclear) with family-bootstrap CIs, only after the reliability check passes.
+- Causal tests: effect minus random-direction (or random/unrelated-memory) control, paired by family, with CIs.
+- One primary endpoint; everything else secondary (Holm-corrected within a family of comparisons) or exploratory.
 
 ---
 
@@ -407,7 +457,7 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 2. **Never fit or tune on `test` or `confirm`.** Checkpoints are chosen by neutral val accuracy only, never by probe results.
 3. **Never change a gate threshold, the primary endpoint, the equivalence bound, split fractions or the label rules** without the user's approval and a dated entry in the `docs/PREREGISTRATION.md` change log.
 4. **Never fabricate, round toward a story, or hand-edit results.** Every reported number comes from a file written by code. A null or negative result is reported as it is.
-5. **Never copy code from the MoLT authors' repository** (no license). Reimplement from the paper.
+5. **Never copy code from the MoLT authors' repository** unless it carries a licence that allows reuse and the user agrees. Reimplement from the paper.
 6. **Never delete** `outputs/`, run folders, `docs/notes/` or git history. Withdrawn results move to a `*_superseded/` folder with a note.
 7. **Never commit** checkpoints, datasets, secrets, API keys or W&B tokens. `outputs/` stays in `.gitignore`.
 8. **Ask before:** installing a new dependency, starting any job expected to take > 6 GPU-hours, any change to Section 3 specifications, starting an optional extension, touching `confirm`.
@@ -425,11 +475,11 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 
 | Month | Phases | Done when |
 |---|---|---|
-| 1 | 0, 1, 2 | G3 and G1 pass on GPU |
+| 1 | 0, 1, 1.5, 2 | G3 passes; paper-faithful architecture in place; G1 passes on GPU |
 | 2 | 3, 4 (start); R0, R1 | G2 passes, recipe frozen, seeds running; real-data plan approved, tokens ready |
-| 3 | 4, 5; R2 | all synthetic runs trained, probes on test; pretraining runs in GPU gaps |
-| 4 | 6, 7; R3, R4; optional 9X | patching done, synthetic analysis frozen; real-data R-G1 |
-| 5 | 8, 10; R5, R6 | synthetic primary result; real-data probes and patching; viewer works |
+| 3 | 4, 5 (M5.1–M5.6); R2 | all synthetic runs trained; Readers A and B and latent-vs-written results on test; pretraining runs in GPU gaps |
+| 4 | 5 (M5.7 Reader C), 6, 7; R3, R4; optional 9X | erase/edit and memory patching done; synthetic analysis frozen; real-data R-G1 |
+| 5 | 8, 10; R5, R6 | synthetic primary result; latent CoT reading and causal tests on real data; viewer shows written vs latent CoT |
 | 6 | 11; R7 | figures, tables, synthetic vs real comparison, write-up material |
 
 ---
@@ -439,10 +489,13 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 | Decision | Options | Needed by |
 |---|---|---|
 | Real-data track | **Decided: Route A** (own U-MoLT-style model on real text; Phase 9). Guide's agreement in principle still to be recorded | before R1 |
-| R-S2 (300M) | only if R-S1 fails R-G1 | during R4 |
+| R-S2 (300M) | stretch, or if R-S1 fails R-G1 | during R4 |
+| R-S3 (1B) | optional single exploratory run at the very end | after R6 |
 | Main model size | S1 unless it fails G1 (then S2, S3) | end of month 1 |
 | Internship start and end dates | for the calendar version of the timeline | Phase 0 |
 | Guide's name | for reports and slides | before any write-up |
+| Guide's approval of the latent-CoT refocus (8 Dec 2026) | record in `PROGRESS.md` | before Phase 5 |
+| Project title | keep, or retitle around the latent CoT (e.g. "Reading the Latent Chain of Thought of a Looped Transformer") | before the next review |
 
 ---
 
