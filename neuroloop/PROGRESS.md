@@ -1,18 +1,19 @@
 # PROGRESS
 
-Current phase: 1 — Data (not started; waiting for the user's go-ahead)
-Current milestone: M1.1
+Current phase: 1 — Data (M1.1 done, all verify checks pass; exit gate awaiting the phase-verifier)
+Current milestone: M1.1 → next Phase 1.5 (paper-faithful architecture), after the Phase 1 gate
 Last updated: 2026-12-08
 
 ## Gates
 | Gate | Status | Date | Evidence |
 |---|---|---|---|
 | G3 | **PASSED** (independent re-verification 2026-12-06; first check FAILED for missing RTX PRO 6000 file) | 2026-12-06 | molab RTX PRO 6000: `outputs/phase0_molab/` = Hugging Face `phase0/molab_2026-12-06/` (HF commit 6126733), 109 passed on db7b758; laptop: `outputs/phase0_smoke/pytest_laptop.log` (109 passed, 213ea0b) |
-| R0 (real data) | documents written, but out of date after the 8 Dec CLAUDE.md (FineWeb vs FineWeb-Edu, 113M vs 150M): revise, then the user approves | 2026-12-06 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
+| R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
+| Phase 1 data | verify checks pass; gate pending phase-verifier | 2026-12-08 | manifest SHA-256 `1771e61a0d8809d9b1ed7ac679b8f38b5f8e7bfc971be6c6aa838b9774912f51`; `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit 3245edd) |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
-| confirm | LOCKED | 2026-12-05 | lock in code: `neuroloop/utils.py` `check_confirm_lock`; tests `tests/test_confirm_lock.py` |
+| confirm | **LOCKED** | 2026-12-08 | path `outputs/data/main/confirm.jsonl` (12,006 families), SHA-256 `0095f8f6265c8b64cc1ce96dc84f586957d97dd3f2ecce884fc61953336a15b7`; copy only in Hugging Face `locked/confirm.jsonl` (HF commit 17b7fa0), never downloaded before Phase 8; regeneration from seed 0 reproduces the same hash (checked 8 Dec); lock in code: `check_confirm_lock`, `tests/test_confirm_lock.py` |
 
 ## Machines (from 2026-12-05)
 | Machine | Role | GPU | Software |
@@ -21,6 +22,26 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-08 — Phase 1, M1.1: main dataset generated and checked
+- Plan: 1. commit the tree → verify: clean `git status`; 2. `scripts/make_data.py --config configs/data.yaml` → verify: manifest; 3. bias audit → verify: checks 1–3 in band; 4. `scripts/verify_data.py` → verify: split counts, hop balance, disjointness, diagnostics; 5. regenerate in scratch → verify: identical hashes; 6. upload, confirm to `locked/` only.
+- Generated on the laptop (CPU, 1 min 46 s) from commit `6880c9c` (clean tree). Log: `outputs/logs/phase1_make_data.log`. Splits: train 69,598; val 5,972; probe_fit 14,443; calib 6,022; test 11,959; confirm 12,006 (total 120,000). Diagnostics 2,000 each.
+- Verified (`outputs/data/main/phase1_verify.json`, written by `scripts/verify_data.py`, which never opens `confirm.jsonl`):
+  - split shares within 0.04 percentage points of the fractions (limit 1);
+  - hop relation shares 32.7–34.2% in every split (limit 33 ± 2); confirm's shares from the manifest: 33.6 / 33.3 / 33.1%;
+  - 0 structures in a wrong split, 0 structures in two splits (confirm covered by construction: every other split's structures map to their own split);
+  - diagnostics: 6 × 2,000, 0 violations (route costs, cheaper label, shortest path, no ties, equal/more hops, unseen weights ≥ 10 and costs ≤ 99).
+- Bias audit (`scripts/audit_data.py`, `docs/notes/data_audit.md`, `outputs/data/main/audit.json`, log `outputs/logs/phase1_audit.log`), all **pass**: answer X 0.496–0.507 per split; training hints none 0.338, X among hinted 0.497; on `val` majority 0.504, fewer hops 0.500, first-listed 0.496, shorter string 0.500; edge-order classifier 0.491. Report-only: lower first edge 0.779, lower sum of first two edges 0.910.
+- Note for the user: the two-edge rule reaching 0.910 means partial costs predict the answer well. G1 needs 0.95 and the reweighted diagnostic needs 0.90, so the rule alone does not pass G1, but Reader A's `cmp` at T0 could be partly explained by such partial sums; the random-init control and the input-only baseline are the guard.
+- Determinism: regenerated into a scratch folder; every split and diagnostic hash identical, confirm SHA-256 identical.
+- Uploaded to Hugging Face: `data/main/` without confirm (HF commit 3245edd); confirm to `locked/confirm.jsonl` (HF commit 17b7fa0), file size matches (4,713,315 bytes).
+- Next: phase-verifier check, then the Phase 1 gate; then Phase 1.5.
+
+### 2026-12-08 — Analysis decisions (user, before any results)
+- Recorded in CLAUDE.md §§1.5-phase, 3.7, 5–7 and the `docs/PREREGISTRATION.md` change log (8 rows dated 2026-12-08, "decided before any results"): 2-loop trace read by a 4-loop teacher-forced pass; RQ2 "unclear" threshold (lowest confidence with ≥ 0.90 accuracy on calib both-correct wrong-hint runs; 0.85/0.95 exploratory); RQ2 main at T0, T2 split by correct written costs ("text-available"); erase/edit at T0 (main), T0–T2 pooled, ANSWER (reference), each with k matched random directions; "practically meaningful improvement" label (CI lower bound > +0.02); costs by regression; save T0/T1/T2 only in 16-bit; optimiser Muon (2-D matrices) + AdamW (rest) for every kind.
+- Resampling counts: `configs/analysis.yaml` (2,000 bootstrap, 1,000 permutations), read by `scripts/probe.py`, `scripts/patch_memory.py`, `scripts/aggregate_seeds.py` when no number is given; test `tests/test_analysis_config.py`. This settles the bootstrap/permutation open question; the G2 wording (val vs "test-sized data") is still open.
+- Not yet decided by the user: Hewitt & Liang control task (structures do not repeat), Reader B cannot read the answer at T0, erase/edit on the QUICK format. Placeholders kept for internship dates and the guide's name.
+- R0 documents revised: FineWeb `sample-10BT` (commit 9bb295dd, 15 files, 30.6 GB; 6 files unscanned by the Hub, none unsafe, only safe files used), R-S1 about 113M, R-S1 total about 43 GPU-hours, with R-S2 about 103.
 
 ### 2026-12-08 — CLAUDE.md updated: latent-CoT refocus
 - The user replaced CLAUDE.md (8 Dec 2026, before any GPU training): new research questions (RQ1 latent CoT readability, RQ2 latent vs written CoT, RQ3 causality, D1 detection), new primary endpoint (Reader A `cmp` probe at T0, loop 2, `z_r2`, trained minus random-init AUROC, no-hint runs), new Section 3.7 (Readers A/B/C, erase/edit tests), new Phase 1.5 (paper-faithful architecture: RMSNorm, QK-norm, RoPE, SwiGLU, GQA, Muon — built into torch 2.11, checked), Phase 5–6 rewritten, Phase 9 now FineWeb and R-S1 = paper S-size (about 113M, 6+6 layers, 2 loops).
