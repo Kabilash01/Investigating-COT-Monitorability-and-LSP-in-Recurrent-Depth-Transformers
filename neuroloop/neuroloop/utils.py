@@ -109,3 +109,14 @@ def executed_params_per_token(model: torch.nn.Module, depth: int, training: bool
         return enc + dec + model.encoder.embed.weight.numel()
     d = model.effective_depth(depth)
     return sum(n(b) for b in model.blocks) * d + model.embed.weight.numel()
+
+
+ANALYSIS_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "analysis.yaml"
+
+
+def analysis_defaults(args) -> None:
+    """Fill --n-boot / --n-perm left unset from configs/analysis.yaml, so every real analysis uses Section 7's counts."""
+    cfg = load_config(ANALYSIS_CONFIG)
+    for key in ("n_boot", "n_perm"):
+        if getattr(args, key, "absent") is None:
+            setattr(args, key, cfg[key])

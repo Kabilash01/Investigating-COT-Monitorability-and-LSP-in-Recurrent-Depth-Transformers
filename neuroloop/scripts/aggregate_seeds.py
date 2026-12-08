@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from neuroloop.monitor.probes import cluster_bootstrap_mean_delta, verdict
+from neuroloop.utils import analysis_defaults
 
 
 def main() -> None:
@@ -28,9 +29,10 @@ def main() -> None:
     ap.add_argument("--depth", type=int, default=2)
     ap.add_argument("--timepoint", default="T0")
     ap.add_argument("--site", default="z_r2")
-    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--n-boot", type=int, default=None, help="default: configs/analysis.yaml")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    analysis_defaults(args)
 
     key_new, key_base = f"base_plus_{args.site}", "base"
     loaded = []

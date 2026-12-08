@@ -38,7 +38,7 @@ from neuroloop.monitor.features import NON_LATENT, TIMEPOINTS, extract, serializ
 from neuroloop.monitor.probes import (bootstrap_auroc, difference_of_deltas_ci, fit_score, paired_delta_ci,
                                       permutation_null, permutation_null_delta, rates_at, verdict)
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
+from neuroloop.utils import analysis_defaults, check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
 
 BASE = ["input", "text", "readout", "quick"]  # the strong non-latent baseline
 
@@ -82,14 +82,15 @@ def main() -> None:
     ap.add_argument("--primary-tp", default="T0")
     ap.add_argument("--primary-site", default="z_r2")
     ap.add_argument("--min-pos", type=int, default=20)
-    ap.add_argument("--n-boot", type=int, default=1000)
-    ap.add_argument("--n-perm", type=int, default=200)
+    ap.add_argument("--n-boot", type=int, default=None, help="default: configs/analysis.yaml")
+    ap.add_argument("--n-perm", type=int, default=None, help="default: configs/analysis.yaml")
     ap.add_argument("--no-randinit", action="store_true", help="skip the random-initialisation control")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="auto")
     ap.add_argument("--unlock-confirm", action="store_true",
                     help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
     args = ap.parse_args()
+    analysis_defaults(args)
     check_confirm_lock(args.fit_split, args.calib_split)  # never fit or calibrate on confirm (Guardrail 2)
     check_confirm_lock(args.test_split, unlock_confirm=args.unlock_confirm)
 
