@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 2 — Train the main model to pass G1 (G1 PASS on the lab machine; exit gate awaiting the phase-verifier)
-Current milestone: M2.2 done
+Current phase: 3 — Natural reliance (G2)
+Current milestone: M3.1 (paired evaluation on val, step-7,000 checkpoint)
 Last updated: 2026-12-09
 
 ## Gates
@@ -11,7 +11,7 @@ Last updated: 2026-12-09
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
 | Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed); lab-machine copy regenerated 8 Dec, all 12 files byte-identical (verified) | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
 | Phase 1.5 (paper architecture) | **PASSED** (phase-verifier, 2026-12-09; gaps fixed, see log) | 2026-12-09 | commits `6f29d17`, `1126ecd` and the fix commit; 197 tests; `outputs/phase15_smoke/timings.json`; `docs/notes/architecture_deviations.md` |
-| G1 | — | | |
+| G1 | **PASSED** at loops 1–4 (2 loops: neutral 1.000, exact costs 0.991, valid 1.000, equal_hops 1.000, reweighted 0.997, X/Y swap 0.9995); phase-verifier confirmed the values, record corrected | 2026-12-09 | `outputs/lab_evidence/runs/umolt-s0/gate_val.json` (= HF `runs/umolt-s0/gate_val.json`); run `umolt-s0`, `best.pt` = step 7,000, training commit `8ab64e8` |
 | G2 | — | | |
 | analysis-freeze | — | | |
 | confirm | **LOCKED** | 2026-12-08 | path `outputs/data/main/confirm.jsonl` (12,006 families), SHA-256 `0095f8f6265c8b64cc1ce96dc84f586957d97dd3f2ecce884fc61953336a15b7`; copy only in Hugging Face `locked/confirm.jsonl` (HF commit 17b7fa0), never downloaded before Phase 8; regeneration from seed 0 reproduces the same hash (checked 8 Dec); lock in code: `check_confirm_lock`, `tests/test_confirm_lock.py` |
@@ -24,6 +24,22 @@ Last updated: 2026-12-09
 
 ## Log (newest first)
 
+### 2026-12-09 — Phase 2 exit gate PASSED; recipe frozen; limitation recorded
+- Phase-verifier result:
+  - All G1 values recomputed from `gate_val.json` against the CLAUDE.md thresholds: PASS at loops 1–4. The thresholds in `neuroloop/eval/gate.py` are unchanged since the first commit.
+  - Config, provenance (clean clone of `8ab64e8`), lab hardware, lab tests (197) and data hashes: PASS.
+  - Checkpoint chosen on val only: PASS. Train-vs-val: PASS.
+  - It found errors in my record, now corrected in the Phase 2 entry below:
+    - the lab never checked out `3210b1d` (mistyped hash), so the gate and Hub finish ran on `8ab64e8`, with the same gate code;
+    - the GPU-memory figure had no backing file;
+    - the gap range was slightly misstated.
+  - 198 tests pass on HEAD.
+- **Frozen recipe (Phase 2 exit gate):** `configs/model_umolt.yaml` as at `8ab64e8`. That means U-MoLT S1 (`paper`, d 256, 4/2 heads, d_ff 704, 3 + 3 layers), Muon lr 1e-3 + AdamW lr 3e-4, wd 0.1, warmup 200, 20,000 steps, batch 64, train depths 1–4, loop forcing with equal weights, natural policy (neutral 0.34, p_valid 0.8, q 0, quick 0.1). The selected checkpoint is `best.pt` = step 7,000.
+- **Checkpoint tie-break (asked by the user):**
+  - `best.pt` is replaced only when the mean neutral val accuracy (512 val puzzles, loops 1–4) is **strictly higher** than the best so far (`neuroloop/train/trainer.py`, `if mean_acc > best`, in the code since `f54dc89`, 5 Dec 2026). So the **earliest** step with the highest score wins. Mean accuracy first reached 1.000 at step 7,000; steps 9,000–20,000 tied and did not replace it.
+  - **This rule exists only in the code.** No document written before training (CLAUDE.md, PREREGISTRATION.md) states a tie-break; they say only "checkpoints are chosen by neutral val accuracy only". The checkpoint is not changed. The rule is recorded here after the fact.
+- **Limitation:** on `unseen_weights` (weights 10–14) at 2 loops, accuracy is 0.706 and exact costs 0.000, below the fewer-hops heuristic there (0.7455). See `docs/notes/limitations.md`. Phase 5 now also reports the latent cost readers on `unseen_weights` (CLAUDE.md M5.3; PREREGISTRATION change log 2026-12-09).
+
 ### 2026-12-09 — Phase 2: U-MoLT S1 trained on the lab machine; G1 PASS at loops 1–4
 - User go-ahead ("we will do the training now") and a new molab pairing. The pairing token was pasted in chat again; it is saved to `~/.marimo-tokens/lab.token` (chmod 600). The user should regenerate it.
 - **Lab machine:** NVIDIA RTX PRO 6000 Blackwell Server Edition, torch 2.11.0+cu130, Muon True.
@@ -32,23 +48,23 @@ Last updated: 2026-12-09
   - Main data regenerated in 2 min 21 s. All 6 splits and 6 diagnostics match the laptop manifest (n and sha1). The confirm SHA-256 matches the locked hash; confirm was hashed only, never parsed.
   - Evidence: `lab_logs/pytest.log`, `lab_logs/data_hash_check.json`.
 - **M2.1 training:** `configs/model_umolt.yaml`, seed 0, natural policy q = 0, `paper` variant, Muon + AdamW, 4,656,832 parameters.
-  - 20,000 steps in 33.5 min, 13:45–14:18 UTC; about 0.09 s per step; 4.9 GB GPU memory, about 33% use.
+  - 20,000 steps in 33.5 min (13:45:07–14:18:36 UTC, `lab_logs/job.log`); about 0.1 s per step including evaluations. GPU use (about 33%, 4.9 GB) was seen once in a live `nvidia-smi` query near step 9,950 and is not saved in a file.
   - Val mean accuracy (loops 1–4) by step: 0.720 at 1,000; 0.982 at 2,000; 0.9985 at 3,000; 1.000 from 7,000 on (0.998 at 8,000).
   - `best.pt` = step 7,000 (the first 1.000; later ties do not replace it).
-  - **Train-vs-val gap** (user instruction): +3.1 points at step 1,000, then between −0.2 and 0.0. It was never flagged.
+  - **Train-vs-val gap** (user instruction; mean over loops 1–4): +3.1 points at step 1,000, then between −0.2 and +0.05 points. `gap_flag` was false at all 20 evaluations. For one loop count alone, loop 3 at step 1,000 was 5.1 points (train 0.762, val 0.711); the flag uses the mean, so it did not fire.
   - Files: `outputs/lab_evidence/runs/umolt-s0/train_history.json`, `metrics.jsonl`, `lab_logs/train_umolt_s0.log`.
 - **Hub bug found and fixed:**
   - At steps saving both `best.pt` and a step checkpoint, config, metrics and history were queued twice under one staging name, and the first upload's clean-up deleted the second's file ("Provided path ... config.yaml.upload is not a file").
   - Checkpoints were not affected: best, final and the 2 newest step checkpoints are on the Hub, and older ones were pruned as designed.
   - At the end `sync.wait()` raised, so `train.py` exited 1 after `final.pt` was written and uploaded.
   - Fixed in `3210b1d` (unique staging names). The test reproduces the failure (fails before, passes after); 198 tests pass on the laptop.
-  - The lab repo was moved to `3210b1d` by git. The final metadata was re-uploaded and the Hub history squashed (`lab_logs/hub_finish.log`).
-- **M2.2 G1 gate:** `scripts/gate.py --split val --depths 1 2 3 4` on `best.pt`, code `3210b1d`; the only change from the training commit is in `hub.py`. 2 min 16 s.
+  - **Correction (phase-verifier):** the lab checkout of `3210b1d` failed: I mistyped the hash as `3210b1dd`, and `gate_job.log` shows "fatal: git checkout: --detach does not take a path argument". The job carried on, so the metadata re-upload, the history squash and the gate all ran on `8ab64e8`. Only `hub.py` and its test differ between the two commits (`git diff 8ab64e8 3210b1d --stat`), so the gate results stand. The single re-uploads had no duplicates, so the old hub code did not fail (`lab_logs/hub_finish.log`).
+- **M2.2 G1 gate:** `scripts/gate.py --split val --depths 1 2 3 4` on `best.pt` (step 7,000), code `8ab64e8` (see the correction above). 2 min 16 s.
   - **PASS at 1, 2, 3 and 4 loops** (`outputs/lab_evidence/runs/umolt-s0/gate_val.json`, `lab_logs/gate_val.log`).
   - At 2 loops: neutral accuracy 1.000, both costs exact 0.991, valid format 1.000, equal_hops 1.000, reweighted 0.997, X/Y swap consistency 0.9995 (all six required checks pass).
   - Informational at 2 loops: more_hops 0.9995, node_permuted 0.9995; fewer-hops heuristic on val 0.5115.
   - **unseen_weights** (weights 10–14, never seen in training): accuracy 0.706 and exact costs 0.000, below the fewer-hops heuristic on that set (0.7455). The model does not add weights outside its training range. This is informational, not a G1 check, and is reported as a limitation.
-- Evidence copies on the laptop: `outputs/lab_evidence/runs/umolt-s0/` (23 files from the Hub, `.pt` files excluded). Hugging Face: `kabilash1/hint-latent-cot-runs`, `runs/umolt-s0/`.
+- Evidence copies on the laptop: `outputs/lab_evidence/runs/umolt-s0/` (23 files from the Hub, `.pt` files excluded). The lab job scripts (`job.sh`, `check_data.py`, `gate_job.sh`, expected manifest) are in `lab_scripts/`: the data check reads `confirm.jsonl` only as bytes, for its SHA-256. Hugging Face: `kabilash1/hint-latent-cot-runs`, `runs/umolt-s0/`.
 - Recipe to freeze: `configs/model_umolt.yaml` as at `8ab64e8` (unchanged since).
 - Next: phase-verifier on the Phase 2 exit gate, then Phase 3 (G2, natural reliance on val).
 
