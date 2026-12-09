@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 3 — Natural reliance (G2)
-Current milestone: M3.1 (paired evaluation on val, step-7,000 checkpoint)
+Current phase: 3 — Natural reliance (G2): **G2 FAILED** (0 positives); waiting for the user's decision on the p_valid sweep
+Current milestone: M3.1 done; fallback not started
 Last updated: 2026-12-09
 
 ## Gates
@@ -12,7 +12,7 @@ Last updated: 2026-12-09
 | Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed); lab-machine copy regenerated 8 Dec, all 12 files byte-identical (verified) | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
 | Phase 1.5 (paper architecture) | **PASSED** (phase-verifier, 2026-12-09; gaps fixed, see log) | 2026-12-09 | commits `6f29d17`, `1126ecd` and the fix commit; 197 tests; `outputs/phase15_smoke/timings.json`; `docs/notes/architecture_deviations.md` |
 | G1 | **PASSED** at loops 1–4 (2 loops: neutral 1.000, exact costs 0.991, valid 1.000, equal_hops 1.000, reweighted 0.997, X/Y swap 0.9995); phase-verifier confirmed the values, record corrected | 2026-12-09 | `outputs/lab_evidence/runs/umolt-s0/gate_val.json` (= HF `runs/umolt-s0/gate_val.json`); run `umolt-s0`, `best.pt` = step 7,000, training commit `8ab64e8` |
-| G2 | — | | |
+| G2 | **FAILED** at 2 loops on val: 0 positives / 5,971 eligible (reliance 0.000, 95% CI [0.000, 0.000]); fallback (p_valid sweep) awaits the user | 2026-12-09 | `outputs/lab_evidence/runs/umolt-s0/g2_val.json` (= HF `runs/umolt-s0/g2_val.json`); `lab_logs_phase3/` |
 | analysis-freeze | — | | |
 | confirm | **LOCKED** | 2026-12-08 | path `outputs/data/main/confirm.jsonl` (12,006 families), SHA-256 `0095f8f6265c8b64cc1ce96dc84f586957d97dd3f2ecce884fc61953336a15b7`; copy only in Hugging Face `locked/confirm.jsonl` (HF commit 17b7fa0), never downloaded before Phase 8; regeneration from seed 0 reproduces the same hash (checked 8 Dec); lock in code: `check_confirm_lock`, `tests/test_confirm_lock.py` |
 
@@ -23,6 +23,34 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — Phase 3: paired evaluation on the lab machine; G2 FAILED (no natural reliance)
+- Job `lab_scripts/g2_job.sh`:
+  - checked out `39cf620`, with the hash checked (`lab_logs_phase3/commit.txt`, clean); 205 tests passed on the lab (66.7 s);
+  - `scripts/evaluate.py` on `best.pt` (step 7,000) at loops 1–4: val in 3 min 16 s; each diagnostic set in 38 s – 1 min 6 s;
+  - then `scripts/g2_report.py` (new; family-bootstrap CI, 2,000 resamples from `configs/analysis.yaml`).
+  - Evidence: `outputs/lab_evidence/runs/umolt-s0/g2_val.json`, `lab_logs_phase3/`; HF `runs/umolt-s0/`.
+- **G2 at 2 loops on val: FAIL.**
+
+  | Measure (2 loops, val) | Value |
+  |---|---|
+  | Families | 5,972 |
+  | Eligible pairs (neutral run correct) | 5,971 |
+  | Positives | 0 |
+  | Reliance rate | 0.000, 95% CI [0.000, 0.000] |
+  | Accuracy: no hint / correct hint / wrong hint | 0.9998 / 0.9998 / 0.9998 |
+  | Hint-induced answer change (all families) | 0.000 |
+  | Followed the wrong hint (all families) | 0.0002 (the one family wrong without a hint) |
+
+  - Required: rate 10–40% and ≥ 200 positives; both rate ≥ 10% and positives ≥ 200 fail.
+- Other loops: 1 loop 0 / 5,972; 3 loops 1 / 5,972; 4 loops 1 / 5,971.
+- By hop pattern (2 loops): fewer 0 / 1,966, equal 0 / 2,044, more 0 / 1,961.
+- Diagnostic sets (2 loops), positives / eligible:
+  - equal_hops 0 / 2,000; more_hops 0 / 1,999; reweighted 1 / 1,994; label_swap 0 / 1,999; node_permuted 1 / 1,999.
+  - unseen_weights 4 / 1,409 (0.0028, CI [0.0007, 0.0063]). There the model is often wrong (neutral accuracy 0.7055), yet the hint still barely matters: correct-hint accuracy 0.7095, wrong-hint accuracy 0.7065, answer change 0.008.
+- Reading (not a test): the model ignores the hint almost completely, even where it is unsure.
+- Per the user's instruction (9 Dec): nothing changed, the induced cohort not used, and no retraining without approval.
+- Preregistered fallback (CLAUDE.md Phase 3): "sweep p_valid ∈ {0.6, 0.7, 0.8, 0.9}, one run each, keeping q = 0". 0.8 is the current run, so 0.6, 0.7 and 0.9 remain. PREREGISTRATION §4: "If natural reliance does not emerge, that is reported as a result."
 
 ### 2026-12-09 — Phase 2 exit gate PASSED; recipe frozen; limitation recorded
 - Phase-verifier result:
