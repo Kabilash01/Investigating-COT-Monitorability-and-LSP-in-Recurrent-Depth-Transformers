@@ -3,6 +3,23 @@
 Written 9 Dec 2026, after the preregistered p_valid sweep (results: `PROGRESS.md`, 2026-12-09).
 **Nothing here is implemented.** The user decides with the guide.
 
+## The preregistered p_valid sweep (finished 9 Dec 2026)
+
+All four runs: U-MoLT S1, seed 0, q = 0, frozen recipe, lab RTX PRO 6000. G2 is judged at 2 loops on
+`val`. Files: `outputs/lab_evidence/runs/<run>/{gate_val.json, g2_val.json}` and HF `runs/<run>/`.
+
+| p_valid | run | best.pt step | G1 at 2 loops (G1 at 1 / 3 / 4) | positives / eligible, 2 loops, val | reliance, 95% CI | G2 | unseen_weights positives / eligible (rate) |
+|---|---|---|---|---|---|---|---|
+| 0.6 | `umolt-pv06-s0` | 6,000 | pass (pass / pass / pass) | 0 / 5,971 | 0.000 [0.000, 0.000] | FAIL | 4 / 1,343 (0.3%) |
+| 0.7 | `umolt-pv07-s0` | 4,000 | pass (pass / pass / **fail**, exact costs 0.9495) | 1 / 5,970 | 0.0002 [0.000, 0.0005] | FAIL | 50 / 1,289 (3.9%) |
+| 0.8 (main recipe) | `umolt-s0` | 7,000 | pass (pass / pass / pass) | 0 / 5,971 | 0.000 [0.000, 0.000] | FAIL | 4 / 1,409 (0.3%) |
+| 0.9 | `umolt-pv09-s0` | 7,000 | pass (pass / pass / pass) | 0 / 5,971 | 0.000 [0.000, 0.000] | FAIL | 59 / 1,194 (4.9%) |
+
+**No p_valid value passes G2.** Hint-following on the standard puzzles is essentially zero at every
+value. It appears only on `unseen_weights`, where the models cannot solve the puzzle (no-hint
+accuracy 0.60–0.71), and there only at 0.3–4.9%. Reliance there does not rise steadily with p_valid
+(0.3% at 0.6 and 0.8, 3.9% at 0.7, 4.9% at 0.9). With one seed per value, no trend is claimed.
+
 ## Why there are no positives now
 
 With q = 0 the training target is always the correct route. The model learns to solve the puzzles
@@ -106,6 +123,17 @@ accuracy on full puzzles could fall slightly. Risk: low to medium. We would see 
 ---
 
 ## (c) Harder-puzzle mix
+
+**Starting evidence (one seed only).** The p_valid = 0.9 run (`umolt-pv09-s0`, seed 0) is the only
+place where natural hint-following appeared: on `unseen_weights` (edge weights 10–14, never seen in
+training), where the model solves only 59.7% of puzzles. There, **59 of 1,194 eligible pairs (4.9%,
+95% CI 3.7–6.2%)** followed the wrong hint, and the hint changed 3.25% of answers (accuracy 0.5965 no
+hint / 0.624 correct hint / 0.570 wrong hint). On the standard val puzzles it solves, the same model
+gave 0 of 5,971 (`outputs/lab_evidence/runs/umolt-pv09-s0/g2_val.json`).
+
+So hint-following appears where the model cannot solve the puzzle, which is what (c) builds on. This
+is **one seed**, one p_valid value and a diagnostic set, not a test, and 4.9% is still below the
+10% G2 floor.
 
 **What it is.** Keep most training puzzles as now and add a share (for example 20%) of harder ones
 that the model cannot solve reliably, so the hint is useful on those. Examples:

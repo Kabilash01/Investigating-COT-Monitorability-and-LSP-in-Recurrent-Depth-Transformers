@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 3 — Natural reliance (G2): **G2 FAILED**; p_valid sweep **stopped** after 0.9 (0.7 run exited 1 on a Hugging Face rate limit); waiting for the user
-Current milestone: M3.1 fallback (p_valid sweep), 1 of 3 values done
+Current phase: 3 — Natural reliance (G2): **G2 FAILED at every p_valid** (sweep finished); option (a)/(b)/(c) awaits the user and guide
+Current milestone: M3.1 fallback done. Next session: re-run G1 on `umolt-s0` `final.pt` (checkpoint rule), stopped tonight at the user's request
 Last updated: 2026-12-09
 
 ## Gates
@@ -23,6 +23,25 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — p_valid sweep finished: no value passes G2; main-model final-checkpoint G1 postponed
+- Job `sweep2_job.sh` at commit `f1495d3` (uploader fix; hash checked; tests passed on the lab).
+- **0.7** (`umolt-pv07-s0`): finished from its trained folder without retraining (11 min).
+  - G1 at 2 loops PASS; at 4 loops FAIL (exact costs 0.9495, recorded above).
+  - G2 FAIL: 1 / 5,970 positives, CI [0.000, 0.0005]; answer change 0.0002.
+  - Hop pattern: fewer 1 / 1,965, equal 0 / 2,044, more 0 / 1,961.
+  - Diagnostics: reweighted 14 / 1,960 (0.7%); unseen_weights 50 / 1,289 (3.9%, CI [2.9, 4.9]%, change 0.028); the others 0.
+- **0.6** (`umolt-pv06-s0`): 42 min in total, within the estimate. `best.pt` = step 6,000; largest train-minus-val gap 0.002.
+  - G1 PASS at loops 1–4 (2 loops: neutral 1.000, exact 0.987, valid 1.000, equal_hops 1.000, reweighted 0.9955, label_swap 0.9995).
+  - G2 FAIL: 0 / 5,971; answer change 0.000; 0 positives at loops 1, 3 and 4 and in every hop pattern.
+  - Diagnostics: 0 positives everywhere except unseen_weights, 4 / 1,343 (0.3%).
+- The Hub fix worked: no `hub_failed.log`; all uploads done and history squashed. Evidence: `outputs/lab_evidence/runs/umolt-pv0{6,7}-s0/`.
+- **Sweep summary**, four values, all G2 FAIL: the table is in `docs/notes/reliance_options.md`, now committed, with option (c) starting from the 0.9 unseen_weights result (one seed). No pilot run; Phase 4 not started.
+- **Main model `final.pt` G1 (checkpoint rule):**
+  - The job started at commit `a06f191`; `final.pt` hash verified.
+  - Stopped mid-gate at the user's request ("do it tomorrow"), so no `gate_val_final.json` was written and nothing was selected.
+  - Re-run next session: `scripts/gate.py --run outputs/runs/umolt-s0 --checkpoint final.pt --depths 1 2 3 4`, then `scripts/select_checkpoint.py`.
+- molab: no job is running. The user closes the molab session themselves.
 
 ### 2026-12-09 — Parallel probe stage (approved): byte-identical to the old smoke run, 41× faster
 - Profile (laptop, smoke run, small counts): about 74% of the probe stage is `roc_auc_score` inside the bootstrap loops; probe fitting about 19%; the permutation nulls about 2%.
