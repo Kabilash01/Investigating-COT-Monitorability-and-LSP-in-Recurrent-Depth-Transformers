@@ -24,6 +24,21 @@ Last updated: 2026-12-09
 
 ## Log (newest first)
 
+### 2026-12-09 — Parallel probe stage (approved): byte-identical to the old smoke run, 41× faster
+- Profile (laptop, smoke run, small counts): about 74% of the probe stage is `roc_auc_score` inside the bootstrap loops; probe fitting about 19%; the permutation nulls about 2%.
+- Change (`neuroloop/monitor/probes.py`):
+  - the bootstrap functions (`bootstrap_auroc`, `paired_delta_ci`, `difference_of_deltas_ci`, `cluster_bootstrap_mean_delta`) still draw every resample in the main process from the same generator in the same order;
+  - only the AUROC calls run in worker processes (spawn; `NEUROLOOP_WORKERS`, default all CPUs);
+  - probe fits and permutation nulls are unchanged and sequential.
+- Test: `tests/test_parallel_bootstrap.py` checks bit-identity with the old loops at 1 and 3 workers, including skipped single-class resamples. The user's uncommitted edit to `tests/test_monitor.py` is left as it was.
+- `scripts/probe.py --out-suffix` writes to a new folder and refuses to overwrite.
+- **Check (laptop, GPU features, same seeds and counts: n_boot 2,000, n_perm 1,000), old vs new:**
+  - old: `outputs/runs/smoke-umolt-paper-s0/probes_probe_fit_calib_test_common/`, commit `6f29d17`;
+  - new: `..._parallel_check/`;
+  - result: results.csv, deltas.csv, h2.csv, null.json and cohort.json **byte-identical** (`cmp`); all arrays in the 6 `scores_*.npz` files equal;
+  - wall time **5,252 s → 128 s** (`outputs/probe_parallel_check/probe.log`).
+- Approved for Phase 5.
+
 ### 2026-12-09 — User decisions; checkpoint rule changed; G2 wording; parallel probes approved
 - **Answers from the user (9 Dec):**
   1. Continuing the sweep after the 0.7 model's 4-loop near miss was correct: G1 is judged at 2 loops.

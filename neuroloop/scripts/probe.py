@@ -86,6 +86,7 @@ def main() -> None:
     ap.add_argument("--n-perm", type=int, default=None, help="default: configs/analysis.yaml")
     ap.add_argument("--no-randinit", action="store_true", help="skip the random-initialisation control")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out-suffix", default="", help="added to the output folder name (never overwrite a result)")
     ap.add_argument("--checkpoint", default=None, help="default: the run's selected checkpoint, else best.pt")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--unlock-confirm", action="store_true",
@@ -115,8 +116,10 @@ def main() -> None:
     depths = args.depths or sorted({r["depth"] for r in labels["test"]})
     common = {k: common_eligible(v, depths) for k, v in labels.items()} if args.common_cohort else None
 
-    tag = f"probes_{args.fit_split}_{args.calib_split}_{args.test_split}" + ("_common" if args.common_cohort else "") + ctag
+    tag = f"probes_{args.fit_split}_{args.calib_split}_{args.test_split}" + ("_common" if args.common_cohort else "") + ctag + args.out_suffix
     out_dir = run / tag
+    if args.out_suffix and out_dir.exists():
+        raise SystemExit(f"{out_dir} exists: not overwriting")
     out_dir.mkdir(parents=True, exist_ok=True)
     results, deltas, h2_rows, cohort_info, null_info = [], [], [], {}, {}
 

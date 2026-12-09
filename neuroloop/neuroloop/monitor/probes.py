@@ -7,7 +7,11 @@ families (independent units); all intervals resample families.
 
 from __future__ import annotations
 
+import atexit
+import multiprocessing as mp
+import os
 import warnings
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +26,56 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
 warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
 EQUIVALENCE_BOUND = 0.02  # |ΔAUROC| below this is "no practically meaningful difference"
+
+# --- Parallel bootstrap (approved by the user, 9 Dec 2026) -------------------------------------------
+# Most of the probe stage is roc_auc_score inside bootstrap loops. The resample indices are still drawn
+# one by one from the same generator in the main process, in the same order, and each AUROC is the same
+# sklearn call on the same arrays; only the AUROC calls are spread over worker processes. So results are
+# bit-for-bit those of the sequential loop (tests/test_monitor.py checks this). NEUROLOOP_WORKERS sets the
+# number of workers (default: all CPUs; 1 = no worker processes).
+_POOL: tuple[int, ProcessPoolExecutor] | None = None
+_MIN_PARALLEL = 64  # fewer resamples than this are computed inline
+
+
+def _workers() -> int:
+    return max(1, int(os.environ.get("NEUROLOOP_WORKERS", os.cpu_count() or 1)))
+
+
+def _pool(n: int) -> ProcessPoolExecutor:
+    global _POOL
+    if _POOL is None or _POOL[0] != n:
+        if _POOL is not None:
+            _POOL[1].shutdown()
+        # spawn, not fork: the parent may hold CUDA state (feature extraction runs first)
+        _POOL = (n, ProcessPoolExecutor(n, mp_context=mp.get_context("spawn")))
+    return _POOL[1]
+
+
+@atexit.register
+def _close_pool() -> None:
+    if _POOL is not None:
+        _POOL[1].shutdown()
+
+
+def _auc_rows(args) -> list[list[float]]:
+    y, scores, idxs = args
+    return [[roc_auc_score(y[i], s[i]) for s in scores] for i in idxs]
+
+
+def _resample_aucs(y, scores, n_boot: int, rng) -> list[list[float]]:
+    """For each of n_boot family resamples drawn from `rng` (resamples with one class only are dropped,
+    exactly as in the sequential loops), the AUROC of every score vector in `scores`, in draw order."""
+    idxs = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, len(y), len(y))
+        if y[idx].min() != y[idx].max():
+            idxs.append(idx)
+    n = _workers()
+    if n == 1 or len(idxs) < _MIN_PARALLEL:
+        return _auc_rows((y, scores, idxs))
+    size = max(1, len(idxs) // (4 * n))
+    chunks = [(y, scores, idxs[i:i + size]) for i in range(0, len(idxs), size)]
+    return [row for part in _pool(n).map(_auc_rows, chunks) for row in part]
 
 
 def make_probe(kind: str = "logreg", seed: int = 0):
@@ -66,11 +120,7 @@ def rates_at(y: np.ndarray, s: np.ndarray, thr: float) -> tuple[float, float]:
 
 def bootstrap_auroc(y, s, n_boot: int = 1000, seed: int = 0) -> tuple[float, float]:
     rng = np.random.default_rng(seed)
-    vals = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(y), len(y))
-        if y[idx].min() != y[idx].max():
-            vals.append(roc_auc_score(y[idx], s[idx]))
+    vals = [a for (a,) in _resample_aucs(y, [s], n_boot, rng)]
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
@@ -78,11 +128,7 @@ def paired_delta_ci(y, s_new, s_base, n_boot: int = 1000, seed: int = 0) -> tupl
     """AUROC(s_new) - AUROC(s_base) on the same rows, with a paired 95% bootstrap CI."""
     rng = np.random.default_rng(seed)
     delta = roc_auc_score(y, s_new) - roc_auc_score(y, s_base)
-    vals = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(y), len(y))
-        if y[idx].min() != y[idx].max():
-            vals.append(roc_auc_score(y[idx], s_new[idx]) - roc_auc_score(y[idx], s_base[idx]))
+    vals = [a - b for a, b in _resample_aucs(y, [s_new, s_base], n_boot, rng)]
     return float(delta), float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
@@ -96,11 +142,7 @@ def difference_of_deltas_ci(y, a_new, a_base, b_new, b_base, n_boot: int = 1000,
                 - (roc_auc_score(y[idx], b_new[idx]) - roc_auc_score(y[idx], b_base[idx])))
 
     point = dd(np.arange(len(y)))
-    vals = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(y), len(y))
-        if y[idx].min() != y[idx].max():
-            vals.append(dd(idx))
+    vals = [(an - ab) - (bn - bb) for an, ab, bn, bb in _resample_aucs(y, [a_new, a_base, b_new, b_base], n_boot, rng)]
     return float(point), float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
@@ -150,13 +192,9 @@ def cluster_bootstrap_mean_delta(y: np.ndarray, new: np.ndarray, base: np.ndarra
     correlation between seeds sharing test graphs is respected."""
     rng = np.random.default_rng(seed)
     per_seed = [roc_auc_score(y, new[s]) - roc_auc_score(y, base[s]) for s in range(new.shape[0])]
-    vals = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(y), len(y))
-        if y[idx].min() == y[idx].max():
-            continue
-        vals.append(np.mean([roc_auc_score(y[idx], new[s, idx]) - roc_auc_score(y[idx], base[s, idx])
-                             for s in range(new.shape[0])]))
+    S = new.shape[0]
+    rows = _resample_aucs(y, [v for k in range(S) for v in (new[k], base[k])], n_boot, rng)
+    vals = [np.mean([r[2 * k] - r[2 * k + 1] for k in range(S)]) for r in rows]
     return float(np.mean(per_seed)), float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5)), per_seed
 
 
