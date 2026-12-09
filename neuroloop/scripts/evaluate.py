@@ -59,8 +59,8 @@ def main() -> None:
                                              "by_depth": summary})
     atomic_write_text(out / "labels.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
     if sync is not None:
-        sync.upload_as(out / "summary.json", f"eval_{args.split}/summary.json")
-        sync.upload_as(out / "labels.jsonl", f"eval_{args.split}/labels.jsonl")
+        sync.upload_group({f"eval_{args.split}/summary.json": out / "summary.json",
+                           f"eval_{args.split}/labels.jsonl": out / "labels.jsonl"})
         sync.close()
     for d, s in summary.items():
         lab = s["labels"]

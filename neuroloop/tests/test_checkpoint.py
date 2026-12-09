@@ -226,9 +226,9 @@ def test_same_file_queued_twice_uploads_both_times(tmp_path):
     gate = threading.Event()
 
     class SlowFolder(FolderBackend):
-        def put(self, files, message):
+        def put(self, files, message, delete=()):
             gate.wait(5)  # hold the first upload until the second one is queued
-            super().put(files, message)
+            super().put(files, message, delete)
 
     hub = SlowFolder(tmp_path / "hub")
     sync = RunSync(hub, "r-s0")
@@ -242,3 +242,101 @@ def test_same_file_queued_twice_uploads_both_times(tmp_path):
     assert (tmp_path / "hub" / "runs" / "r-s0" / "config.yaml").read_text() == "b"
     assert not list(tmp_path.glob("*.upload*"))  # staging copies cleaned up
     sync.close()
+
+
+class _RateLimited(Exception):
+    """Stands in for huggingface_hub's HfHubHTTPError with a 429 response."""
+
+    def __init__(self):
+        super().__init__("429 Too Many Requests: exceeded the rate limit for repository commit creation")
+        self.response = MagicMock(status_code=429)
+
+
+class _FlakyHub(FolderBackend):
+    """Refuses the first `refusals` commits with HTTP 429 (or another error), then behaves like the Hub."""
+
+    def __init__(self, root, refusals, exc=_RateLimited):
+        super().__init__(root)
+        self.refusals, self.exc, self.calls = refusals, exc, 0
+
+    def put(self, files, message, delete=()):
+        self.calls += 1
+        if self.calls <= self.refusals:
+            raise self.exc()
+        super().put(files, message, delete)
+
+
+def test_rate_limited_commit_is_retried_after_waiting(tmp_path):
+    hub, waits = _FlakyHub(tmp_path / "hub", refusals=2), []
+    sync = RunSync(hub, "r-s0", waits=(60, 120, 300), sleep=waits.append)
+    f = tmp_path / "metrics.jsonl"
+    f.write_text("x")
+    sync.upload(f)
+    sync.close()  # raises if the upload failed
+    assert waits == [60, 120] and hub.calls == 3
+    assert (tmp_path / "hub" / "runs" / "r-s0" / "metrics.jsonl").read_text() == "x"
+    assert not list(tmp_path.glob("*.upload*")) and not (tmp_path / "hub_failed.log").exists()
+
+
+def test_rate_limit_retries_exhausted_keeps_local_copy_logs_and_raises(tmp_path):
+    hub, waits = _FlakyHub(tmp_path / "hub", refusals=99), []
+    sync = RunSync(hub, "r-s0", waits=(1, 2), sleep=waits.append)
+    f = tmp_path / "train_history.json"
+    f.write_text("h")
+    sync.upload(f)
+    with pytest.raises(RuntimeError, match="local copies kept"):
+        sync.wait()
+    assert waits == [1, 2] and hub.calls == 3
+    kept = list(tmp_path.glob("train_history.json.upload*"))
+    assert len(kept) == 1 and kept[0].read_text() == "h"  # nothing dropped silently
+    log = (tmp_path / "hub_failed.log").read_text()
+    assert "runs/r-s0/train_history.json" in log and str(kept[0]) in log
+
+
+def test_other_upload_errors_are_not_retried(tmp_path):
+    hub, waits = _FlakyHub(tmp_path / "hub", refusals=1, exc=lambda: ValueError("bad path")), []
+    sync = RunSync(hub, "r-s0", waits=(60,), sleep=waits.append)
+    (tmp_path / "a").write_text("a")
+    sync.upload(tmp_path / "a")
+    with pytest.raises(RuntimeError, match="ValueError"):
+        sync.wait()
+    assert waits == [] and hub.calls == 1
+
+
+def test_one_commit_per_checkpoint_step_with_its_records(tmp_path):
+    """Training sends each checkpoint, its hash, the run records and the old-checkpoint deletions together."""
+
+    class Counting(FolderBackend):
+        commits = 0
+
+        def put(self, files, message, delete=()):
+            Counting.commits += 1
+            super().put(files, message, delete)
+
+        def delete(self, remotes, message):
+            Counting.commits += 1
+            super().delete(remotes, message)
+
+    hub = Counting(tmp_path / "hub")
+    sync = RunSync(hub, "r-s0")
+    run(tmp_path / "r", sync=sync)
+    sync.close()
+    saves = len([e for e in json.loads((tmp_path / "r" / "train_history.json").read_text())["evals"]])
+    names = {Path(f).name for f in hub.list("runs/r-s0")}
+    assert {"config.yaml", "metrics.jsonl", "train_history.json", "best.pt", "final.pt"} <= names
+    assert len([n for n in names if n.startswith("ckpt_step") and n.endswith(".pt")]) == 2
+    # 12 steps, ckpt_every 4 -> 3 step checkpoints; plus best.pt per improving eval, plus final.pt
+    assert Counting.commits <= 3 + saves + 1
+
+
+def test_rate_limit_detector_on_the_real_hub_error_class():
+    httpx = pytest.importorskip("httpx2")
+    from huggingface_hub.errors import HfHubHTTPError
+
+    from neuroloop.hub import is_rate_limit
+
+    def err(status):
+        req = httpx.Request("POST", "https://huggingface.co/api/models/x/commit/main")
+        return HfHubHTTPError(f"{status} error", response=httpx.Response(status, request=req))
+
+    assert is_rate_limit(err(429)) and not is_rate_limit(err(500)) and not is_rate_limit(ValueError("x"))

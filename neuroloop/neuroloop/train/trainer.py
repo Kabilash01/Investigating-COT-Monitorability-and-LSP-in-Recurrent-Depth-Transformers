@@ -232,9 +232,8 @@ def train(
         save_checkpoint_file(state, path)
         atomic_write_json(out_dir / "train_history.json", {**history, "best_mean_acc": best, "step": step})
         if sync is not None:
-            sync.upload(path, checkpoint=True)
-            sync.upload(*(out_dir / f for f in ("config.yaml", "metrics.jsonl", "train_history.json")
-                          if (out_dir / f).exists()))
+            sync.upload(path, checkpoint=True, extra=[out_dir / f for f in ("config.yaml", "metrics.jsonl",
+                                                     "train_history.json") if (out_dir / f).exists()])
 
     stopped = False
     for step in range(start, cfg.steps):
