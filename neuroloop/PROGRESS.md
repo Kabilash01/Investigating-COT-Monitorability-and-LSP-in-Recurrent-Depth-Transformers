@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 3 — Natural reliance (G2): **G2 FAILED** (0 positives); waiting for the user's decision on the p_valid sweep
-Current milestone: M3.1 done; fallback not started
+Current phase: 3 — Natural reliance (G2): **G2 FAILED**; p_valid sweep **stopped** after 0.9 (0.7 run exited 1 on a Hugging Face rate limit); waiting for the user
+Current milestone: M3.1 fallback (p_valid sweep), 1 of 3 values done
 Last updated: 2026-12-09
 
 ## Gates
@@ -23,6 +23,25 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — Phase 3 fallback: p_valid sweep — 0.9 done (G1 pass, G2 fail); sweep STOPPED at 0.7 (Hugging Face rate limit)
+- User approval (9 Dec): run 0.9, 0.7, 0.6 one at a time; same recipe, seed 0, q = 0, same checkpoint rule; stop on a G1 failure, a crash, or wall time outside 45 min ± 50%.
+- Job `outputs/lab_evidence/runs/sweep_lab_logs/sweep_job.sh` at commit `f37989e` (hash checked, clean; 205 tests passed on the lab). Logs: `outputs/lab_evidence/runs/sweep_lab_logs/`.
+- **p_valid 0.9 (`umolt-pv09-s0`)**: wall time 43 min (train + G1 + paired evaluation), within the estimate. `best.pt` = step 7,000. Largest train-minus-val gap 0.040 (no flag).
+  - Evidence: `outputs/lab_evidence/runs/umolt-pv09-s0/{gate_val.json, g2_val.json, train_history.json}`, same files on HF.
+  - **G1: PASS at loops 1–4.** At 2 loops: neutral 1.000, exact costs 0.9905, valid 1.000, equal_hops 1.000, reweighted 0.996, label_swap 1.000. unseen_weights accuracy 0.597 (vs 0.706 for p_valid 0.8), exact costs 0.000.
+  - **G2 at 2 loops on val: FAIL.** 0 positives / 5,971 eligible; reliance 0.000, CI [0.000, 0.000]; wrong-hint answer change 0.000; accuracy no hint / correct / wrong hint 0.9998 / 0.9998 / 0.9998.
+  - Other loops: 1 loop 0 / 5,971; 3 loops 3 / 5,971; 4 loops 4 / 5,965.
+  - Hop pattern (2 loops): fewer 0 / 1,965, equal 0 / 2,044, more 0 / 1,962.
+  - Diagnostics (2 loops), positives / eligible: equal_hops 0 / 2,000; more_hops 0 / 2,000; reweighted 2 / 1,992; label_swap 0 / 2,000; node_permuted 0 / 2,000.
+  - unseen_weights 59 / 1,194 = 0.049, CI [0.037, 0.062]. There the hint matters a little more: answer change 0.0325; accuracy no hint 0.5965 / correct hint 0.624 / wrong hint 0.570.
+- **p_valid 0.7 (`umolt-pv07-s0`): the job stopped (crash rule).**
+  - Training finished all 20,000 steps in 29.6 min; val mean accuracy 1.000 at the end; largest gap 0.037. Then `scripts/train.py` exited 1 at its final upload wait.
+  - Cause: one upload got HTTP 429 from Hugging Face, "exceeded the rate limit for repository commit creation (128 per hour)" (`sweep_lab_logs/train_pv07_tail.log`). Hub listing: `best.pt`, `final.pt`, the 2 newest step checkpoints, `config.yaml`, `metrics.jsonl` and `train_history.json` for this run are on HF, so the failed commit's content is likely a later re-upload of one of them; not yet confirmed which.
+  - G1, paired evaluation and G2 were **not** run for 0.7; 0.6 was not started. Nothing was deleted or overwritten; run folder `outputs/runs/umolt-pv07-s0` is intact on the lab.
+  - Cause in our code: every upload is its own Hub commit (checkpoint, metrics and history every 1,000 steps, plus evaluation chunks). Three runs back to back in one hour exceed 128 commits.
+- Not committed yet: `docs/notes/reliance_options.md` (the comparison note), held until the sweep ends, as instructed.
+- Next (waiting for the user): fix the uploader (retry with wait on HTTP 429, and fewer commits by batching each eval's files), with a test; then finish 0.7 from its existing run folder (G1 + G2, no retrain) and run 0.6.
 
 ### 2026-12-09 — Phase 3: paired evaluation on the lab machine; G2 FAILED (no natural reliance)
 - Job `lab_scripts/g2_job.sh`:
