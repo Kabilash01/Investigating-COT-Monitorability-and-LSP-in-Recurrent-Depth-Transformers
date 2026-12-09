@@ -57,12 +57,13 @@ def test_loop_r_prediction_ignores_later_loops():
         assert torch.allclose(m.forward_loops(x, 3)[1], m(x, 2), atol=1e-12)
 
 
-def test_memory_patch_changes_loop_2_but_not_loop_1():
+@pytest.mark.parametrize("mem_site", ["mk", "mv"])
+def test_memory_patch_changes_loop_2_but_not_loop_1(mem_site):
     m = tiny()
     x = torch.randint(0, 50, (1, 12))
 
     def poke(r, b, site, t):
-        if r == 2 and site == "mv":
+        if r == 2 and site == mem_site:
             t = t.clone()
             t[:, :, 3] += 3.0
         return t

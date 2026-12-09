@@ -43,6 +43,11 @@ def main() -> None:
     train_p = [Puzzle.from_dict(d) for d in read_jsonl(data_dir / "train.jsonl")]
     val_p = [Puzzle.from_dict(d) for d in read_jsonl(data_dir / "val.jsonl")]
 
+    # Phase 1.5: the dataclass defaults ("simple", "adamw") exist only so v1.1 checkpoints load;
+    # a training config must name its variant and optimiser, so nothing silently trains the old model.
+    for section, key in (("model", "arch_variant"), ("train", "optimizer")):
+        if key not in cfg[section]:
+            raise SystemExit(f"{args.config}: set {section}.{key} explicitly (paper / muon_adamw since Phase 1.5)")
     model_cfg = ModelConfig(**{**cfg["model"], "vocab_size": Tokenizer().vocab_size})
     model = build_model(model_cfg)
     train_cfg = TrainConfig(**cfg["train"])

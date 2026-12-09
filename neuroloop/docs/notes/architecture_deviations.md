@@ -43,7 +43,7 @@ comparison.
 | Schedule | 700M: 2,000-step warmup, cosine to 1/10 (p. 26) | Linear warmup then cosine to 1/10 of the peak, same multiplier for both optimisers (unchanged) |
 | G1 fallback | — | `lr_scale` multiplies both learning rates together |
 
-## Parameter counts (configs as committed; vocabulary 123)
+## Parameter counts (configs as committed; tokenizer vocabulary 125)
 
 | Config | Parameters |
 |---|---|

@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 1.5 — Paper-faithful architecture (code, tests and smoke done; exit gate awaiting the phase-verifier)
-Current milestone: M1.5.2 done; exit-gate verification next
+Current phase: 2 — Train the main model to pass G1 (not started; first lab GPU job, needs the user's go-ahead)
+Current milestone: M2.1 (not started)
 Last updated: 2026-12-09
 
 ## Gates
@@ -10,6 +10,7 @@ Last updated: 2026-12-09
 | G3 | **PASSED** under the user's 8 Dec definition (independent verification 2026-12-08): fresh clone of `6ad7cbe` on the RTX PRO 6000, 112 passed; laptop 112 passed on the same commit | 2026-12-08 | Hugging Face `lab/2026-12-08/` (HF commit ac8d882) = laptop `outputs/lab_evidence/lab/2026-12-08/` (`pytest.log`, `torch.txt`, `nvidia_smi.txt`, `job.log`); earlier evidence 2026-12-06 `phase0/molab_2026-12-06/` |
 | R0 (real data) | documents revised 8 Dec for FineWeb and 113M; awaiting the user's approval | 2026-12-08 | `docs/REALDATA_PLAN.md`, `docs/DATA_LICENSES.md`, `docs/PREREGISTRATION.md` §8 |
 | Phase 1 data | **PASSED** (independent re-verification; first check FAILED on diagnostics, fixed); lab-machine copy regenerated 8 Dec, all 12 files byte-identical (verified) | 2026-12-08 | manifest SHA-256 `9002abf648b216205f4d10283e5db87cef3ac7c5cca19ba02f63db2c1faa9a1f` (git commit 6ed8408 inside); `outputs/data/main/phase1_verify.json`, `audit.json`; `docs/notes/data_audit.md`; Hugging Face `data/main/` (HF commit c2da828) |
+| Phase 1.5 (paper architecture) | **PASSED** (phase-verifier, 2026-12-09; gaps fixed, see log) | 2026-12-09 | commits `6f29d17`, `1126ecd` and the fix commit; 197 tests; `outputs/phase15_smoke/timings.json`; `docs/notes/architecture_deviations.md` |
 | G1 | — | | |
 | G2 | — | | |
 | analysis-freeze | — | | |
@@ -22,6 +23,18 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — Phase 1.5 exit gate PASSED (phase-verifier)
+- The phase-verifier passed all six items: architecture, optimiser split, tests, smoke run, exit-gate items and this log.
+- Gaps it found, all fixed:
+  1. **Paper citations.** It could not check the pages because the scratch copy of the paper had been cleared. I copied the PDF and its extracted text to `outputs/paper/` (not in git) and checked all 18 cited passages on pages 7, 8, 9, 11, 13, 14 and 26: all on the cited page.
+  2. **Note label.** The deviations note's parameter table now says tokenizer vocabulary 125 (it said 123).
+  3. **Preregistration §5.** The table now shows the `paper` counts (4.46M; U-MoLT 4.66M), with a dated note.
+  4. **Code defaults.** "simple" and "adamw" stay the defaults so v1.1 checkpoints load. Instead, `scripts/train.py` now refuses any config that does not set `model.arch_variant` and `train.optimizer`.
+  5. **Loop-1 test.** It now patches `mk` as well as `mv`.
+- Tests: 197 passed (laptop).
+- Still open: the probe stage is slow (5,252 s in the smoke run). Making it parallel and chunked before Phase 5 is proposed and awaits the user.
+- Next: Phase 2 (U-MoLT S1 on the lab machine). This needs the user's go-ahead and a fresh molab pairing.
 
 ### 2026-12-09 — Phase 1.5: paper-faithful variant and Muon + AdamW (laptop)
 - Paper read in full (pp. 7–14, 26, 31; text extracted from the arXiv v1 PDF with `pdftotext`). Facts and page numbers are in `docs/notes/architecture_deviations.md` (M1.5.2). The paper does not state: RoPE theta, SwiGLU ratio, S-size head counts, biases, the Muon/AdamW split, or Muon's learning rate. Each is marked "our choice"; Muon lr = 1e-3 (PyTorch default).

@@ -103,10 +103,12 @@ appears; the induced cohort remains a positive control only.
 
 | Model | Question |
 | --- | --- |
-| `plain6` (4.81M) | Is recurrence beneficial at matched parameters? |
-| `carry6` (4.81M) | Carry recurrence at matched parameters |
-| `reread6` (4.81M) | Is input re-injection responsible? |
-| `umolt_nomem` (4.81M) | U-MoLT with no cross-loop channel (all loops identical) |
+| `plain6` (4.46M) | Is recurrence beneficial at matched parameters? |
+| `carry6` (4.46M) | Carry recurrence at matched parameters |
+| `reread6` (4.46M) | Is input re-injection responsible? |
+| `umolt_nomem` (4.46M) | U-MoLT with no cross-loop channel (all loops identical) |
+
+(Counts updated 2026-12-09 for the `paper` variant; U-MoLT itself is 4.66M. The v1.1 counts were 4.81M. See the change log.)
 | `carry` / `plain8` | Compute-matched references |
 
 All models use the same loop counts {1, 2, 3, 4}, loop forcing (loss on every loop's
