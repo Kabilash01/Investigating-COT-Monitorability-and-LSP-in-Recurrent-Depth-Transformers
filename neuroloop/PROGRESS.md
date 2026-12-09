@@ -23,6 +23,11 @@ Last updated: 2026-12-08
 
 ## Log (newest first)
 
+### 2026-12-09 — HF_TOKEN set on the lab machine (decision 1 done)
+- The user added `HF_TOKEN` to `/marimo/.env` in molab (the file that holds `Marimo_lab`; molab's docs do not describe secrets, so `.env` was confirmed by checking). Checked from a new pairing without showing the value: `HF_TOKEN` is set, account `kabilash1`, the private runs repo is visible, and a write works (README.md uploaded, HF commit ce44abc).
+- `.env` lists `Marimo_lab` twice (harmless; the later line wins).
+- All three decisions are done; next is Phase 1.5 on the laptop.
+
 ### 2026-12-09 — Storage plan and Hugging Face set-up (user decisions)
 - Decision 2: private model repo `kabilash1/hint-latent-cot-runs` created from the laptop (`create_repo`, private confirmed). It did not exist before.
 - Decision 3, storage plan (user: "yes"), recorded in CLAUDE.md Guardrail 16 and §3.7:
