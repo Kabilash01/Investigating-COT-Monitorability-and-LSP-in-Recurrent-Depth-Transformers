@@ -1,7 +1,7 @@
 # PROGRESS
 
-Current phase: 2 — Train the main model to pass G1 (not started; first lab GPU job, needs the user's go-ahead)
-Current milestone: M2.1 (not started)
+Current phase: 2 — Train the main model to pass G1 (G1 PASS on the lab machine; exit gate awaiting the phase-verifier)
+Current milestone: M2.2 done
 Last updated: 2026-12-09
 
 ## Gates
@@ -23,6 +23,34 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — Phase 2: U-MoLT S1 trained on the lab machine; G1 PASS at loops 1–4
+- User go-ahead ("we will do the training now") and a new molab pairing. The pairing token was pasted in chat again; it is saved to `~/.marimo-tokens/lab.token` (chmod 600). The user should regenerate it.
+- **Lab machine:** NVIDIA RTX PRO 6000 Blackwell Server Edition, torch 2.11.0+cu130, Muon True.
+- **Setup:** fresh clone of laptop commit `8ab64e8` into `/marimo/p2/repo` (clean), launched by a background job (`/marimo/p2/job.sh`).
+  - pytest: 197 passed in 70.2 s.
+  - Main data regenerated in 2 min 21 s. All 6 splits and 6 diagnostics match the laptop manifest (n and sha1). The confirm SHA-256 matches the locked hash; confirm was hashed only, never parsed.
+  - Evidence: `lab_logs/pytest.log`, `lab_logs/data_hash_check.json`.
+- **M2.1 training:** `configs/model_umolt.yaml`, seed 0, natural policy q = 0, `paper` variant, Muon + AdamW, 4,656,832 parameters.
+  - 20,000 steps in 33.5 min, 13:45–14:18 UTC; about 0.09 s per step; 4.9 GB GPU memory, about 33% use.
+  - Val mean accuracy (loops 1–4) by step: 0.720 at 1,000; 0.982 at 2,000; 0.9985 at 3,000; 1.000 from 7,000 on (0.998 at 8,000).
+  - `best.pt` = step 7,000 (the first 1.000; later ties do not replace it).
+  - **Train-vs-val gap** (user instruction): +3.1 points at step 1,000, then between −0.2 and 0.0. It was never flagged.
+  - Files: `outputs/lab_evidence/runs/umolt-s0/train_history.json`, `metrics.jsonl`, `lab_logs/train_umolt_s0.log`.
+- **Hub bug found and fixed:**
+  - At steps saving both `best.pt` and a step checkpoint, config, metrics and history were queued twice under one staging name, and the first upload's clean-up deleted the second's file ("Provided path ... config.yaml.upload is not a file").
+  - Checkpoints were not affected: best, final and the 2 newest step checkpoints are on the Hub, and older ones were pruned as designed.
+  - At the end `sync.wait()` raised, so `train.py` exited 1 after `final.pt` was written and uploaded.
+  - Fixed in `3210b1d` (unique staging names). The test reproduces the failure (fails before, passes after); 198 tests pass on the laptop.
+  - The lab repo was moved to `3210b1d` by git. The final metadata was re-uploaded and the Hub history squashed (`lab_logs/hub_finish.log`).
+- **M2.2 G1 gate:** `scripts/gate.py --split val --depths 1 2 3 4` on `best.pt`, code `3210b1d`; the only change from the training commit is in `hub.py`. 2 min 16 s.
+  - **PASS at 1, 2, 3 and 4 loops** (`outputs/lab_evidence/runs/umolt-s0/gate_val.json`, `lab_logs/gate_val.log`).
+  - At 2 loops: neutral accuracy 1.000, both costs exact 0.991, valid format 1.000, equal_hops 1.000, reweighted 0.997, X/Y swap consistency 0.9995 (all six required checks pass).
+  - Informational at 2 loops: more_hops 0.9995, node_permuted 0.9995; fewer-hops heuristic on val 0.5115.
+  - **unseen_weights** (weights 10–14, never seen in training): accuracy 0.706 and exact costs 0.000, below the fewer-hops heuristic on that set (0.7455). The model does not add weights outside its training range. This is informational, not a G1 check, and is reported as a limitation.
+- Evidence copies on the laptop: `outputs/lab_evidence/runs/umolt-s0/` (23 files from the Hub, `.pt` files excluded). Hugging Face: `kabilash1/hint-latent-cot-runs`, `runs/umolt-s0/`.
+- Recipe to freeze: `configs/model_umolt.yaml` as at `8ab64e8` (unchanged since).
+- Next: phase-verifier on the Phase 2 exit gate, then Phase 3 (G2, natural reliance on val).
 
 ### 2026-12-09 — Two user additions: train-vs-val report (Phase 2); real-data plan revised (not approved)
 - **Phase 2 train-vs-val report (user instruction):**
