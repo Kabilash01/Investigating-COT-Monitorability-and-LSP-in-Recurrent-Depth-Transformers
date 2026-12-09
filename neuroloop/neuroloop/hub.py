@@ -13,6 +13,7 @@ printed, logged or saved. Tests use `FolderBackend` (a local folder standing in 
 
 from __future__ import annotations
 
+import itertools
 import os
 import queue
 import shutil
@@ -110,6 +111,7 @@ class RunSync:
         self.backend, self.prefix = backend, f"runs/{run_name}"
         self._q: queue.Queue = queue.Queue()
         self.errors: list[str] = []
+        self._n = itertools.count()  # unique staging names: one file may be queued again before it is sent
         self._thread = threading.Thread(target=self._work, daemon=True)
         self._thread.start()
 
@@ -122,14 +124,14 @@ class RunSync:
         # copy first: the trainer may overwrite best.pt or the history while the upload is queued
         staged = {}
         for remote, local in files.items():
-            copy = local.with_name(local.name + ".upload")
+            copy = local.with_name(f"{local.name}.upload{next(self._n)}")
             shutil.copyfile(local, copy)
             staged[remote] = copy
         self._q.put((staged, checkpoint))
 
     def upload_as(self, path: Path, remote_name: str) -> None:
         """Queue one file under runs/<run>/<remote_name> (e.g. results in a sub-folder)."""
-        copy = Path(path).with_name(Path(path).name + ".upload")
+        copy = Path(path).with_name(f"{Path(path).name}.upload{next(self._n)}")
         shutil.copyfile(path, copy)
         self._q.put(({f"{self.prefix}/{remote_name}": copy}, False))
 

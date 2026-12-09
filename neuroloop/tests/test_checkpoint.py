@@ -113,7 +113,7 @@ def test_hub_keeps_two_latest_plus_best_and_final(tmp_path):
     names = {Path(f).name for f in hub.list("runs/r-s0")}
     assert names == {"ckpt_step0003000.pt", "ckpt_step0004000.pt", "best.pt", "final.pt",
                      "ckpt_step0003000.pt.sha256", "ckpt_step0004000.pt.sha256", "best.pt.sha256", "final.pt.sha256"}
-    assert not list(tmp_path.glob("*.upload"))  # staging copies cleaned up
+    assert not list(tmp_path.glob("*.upload*"))  # staging copies cleaned up
 
 
 def test_resume_from_hub_when_local_copy_is_gone(tmp_path):
@@ -216,3 +216,29 @@ def test_squash_waits_for_uploads_then_squashes(tmp_path, monkeypatch):
     api = MagicMock()
     HFBackend("someone/repo", api=api).squash("m")
     api.super_squash_history.assert_called_once_with(repo_id="someone/repo", repo_type="model", commit_message="m")
+
+
+def test_same_file_queued_twice_uploads_both_times(tmp_path):
+    """Bug seen on the lab machine, 9 Dec 2026: at a step that saves both best.pt and a step checkpoint,
+    config/metrics/history are queued twice. Both used the same staging copy, so the first upload's
+    clean-up deleted the second one's file and the second upload failed (ValueError on the Hub)."""
+    import threading
+    gate = threading.Event()
+
+    class SlowFolder(FolderBackend):
+        def put(self, files, message):
+            gate.wait(5)  # hold the first upload until the second one is queued
+            super().put(files, message)
+
+    hub = SlowFolder(tmp_path / "hub")
+    sync = RunSync(hub, "r-s0")
+    f = tmp_path / "config.yaml"
+    f.write_text("a")
+    sync.upload(f)
+    f.write_text("b")
+    sync.upload(f)
+    gate.set()
+    sync.wait()  # raises if any upload failed
+    assert (tmp_path / "hub" / "runs" / "r-s0" / "config.yaml").read_text() == "b"
+    assert not list(tmp_path.glob("*.upload*"))  # staging copies cleaned up
+    sync.close()
