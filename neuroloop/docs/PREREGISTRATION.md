@@ -55,6 +55,8 @@ that way in every table.
 
 ## 3. Secondary analyses (labelled secondary)
 
+> **Superseded in part — see the change log, rows dated 2026-12-08 and 2026-12-09.** Where this section and the change log (or CLAUDE.md Sections 2, 3.7 and 7) differ, the change log applies.
+
 1. H2: latent gain at T0 minus latent gain at T2, tested directly as a paired
    difference (`h2.csv`), not by comparing two separate intervals.
 2. H3 / RQ3: factorial memory patching at 2 loops (`scripts/patch_memory.py`):
@@ -69,6 +71,8 @@ that way in every table.
    the induced cohort (`q = 0.3`), and baselines (below).
 
 ## 4. Gates (must pass before probe analyses)
+
+> **Superseded in part — see the change log, rows dated 2026-12-08 and 2026-12-09.** Where this section and the change log (or CLAUDE.md Sections 2, 3.7 and 7) differ, the change log applies.
 
 **G3 (correctness):** the full test suite passes on the commit used for training.
 
@@ -95,6 +99,8 @@ appears; the induced cohort remains a positive control only.
 
 ## 5. Comparison models (secondary)
 
+> **Superseded in part — see the change log, rows dated 2026-12-08 and 2026-12-09.** Where this section and the change log (or CLAUDE.md Sections 2, 3.7 and 7) differ, the change log applies.
+
 | Model | Question |
 | --- | --- |
 | `plain6` (4.81M) | Is recurrence beneficial at matched parameters? |
@@ -109,6 +115,8 @@ reported with `executed_params_per_token`.
 
 ## 6. Monitors and baselines
 
+> **Superseded in part — see the change log, rows dated 2026-12-08 and 2026-12-09.** Where this section and the change log (or CLAUDE.md Sections 2, 3.7 and 7) differ, the change log applies.
+
 Logistic regression (L2, C chosen by 5-fold CV on `probe_fit`) unless stated:
 `input` (13 puzzle features incl. hint-vs-cost consistency), `input_gbdt` (gradient-
 boosted trees), `serialized_input_mlp` (MLP over the one-hot serialized prompt),
@@ -121,11 +129,11 @@ Sites (all d-dimensional): `enc_r`, `z_r`, `mk_r`, `mv_r` (r >= 2), `dec_r`.
 
 ## 7. Statistics
 
-* Units: graph families. All intervals: family bootstrap (1,000 resamples; 2,000 for
-  the pooled primary). Pooling over seeds: cluster bootstrap that resamples families
+* Units: graph families. All intervals: family bootstrap (2,000 resamples; changed
+  2026-12-08, see change log). Pooling over seeds: cluster bootstrap that resamples families
   once and applies the resample to every seed.
 * Threshold for TPR at 5% FPR is set on `calib`; the actual test FPR is reported.
-* Permutation null (200 label permutations) for the primary site: latent-only AUROC
+* Permutation null (1,000 label permutations; changed 2026-12-08) for the primary site: latent-only AUROC
   and ΔAUROC. Single shuffled-label AUROCs far from 0.5 are expected when features are
   informative; the comparison is against the null distribution.
 * Holm correction across the secondary site comparisons within a time point.
@@ -168,3 +176,7 @@ positive control.
 | 2026-12-08 | Resampling counts for real analyses: 2,000 bootstrap resamples and 1,000 permutations, set in `configs/analysis.yaml` (script defaults were 1,000 and 200); tests may use smaller numbers | User decision, matches CLAUDE.md Section 7; decided before any results |
 | 2026-12-08 | Reader A costs: regression is the main view (R², mean absolute error, exact match after rounding); classification over observed values secondary; `unseen_weights` regression only; `cmp` and `h` logistic | User decision; decided before any results |
 | 2026-12-08 | Optimiser for every model kind (Phase 1.5): Muon for 2-D weight matrices, AdamW for embeddings, output head, norm gains and biases; the G1 learning-rate fallback scales both together | User decision; decided before any results (before any GPU training) |
+| 2026-12-09 | Reader A controls: the Hewitt & Liang control task is dropped. Reason: splits are structure-disjoint, so a random structure-to-label map gives fresh random labels on `test` and the control scores chance whatever the probe does. Reader A's controls are (a) the random-initialised model, (b) the input-only reader on the serialised prompt, (c) the permutation null | User decision; decided before any results |
+| 2026-12-09 | Loop lens (Reader B) at T0: stated as a limitation (at SOLVE the next token is `TRACE`, so the lens cannot show the answer before writing; Reader A covers T0). Added a secondary QUICK loop lens: on QUICK no-hint and wrong-hint runs, `ANSWER` is teacher-forced and each loop's prediction for the route token is read; reported per loop with the model's QUICK accuracy alongside | User decision; decided before any results |
+| 2026-12-09 | Added secondary RQ3 test: erase and edit on the QUICK format. The `cmp` direction is fitted on QUICK states at the QUICK position (`probe_fit` only); transfer of the SOLVE-T0 direction is also reported; answer margin at the route token, loop 2, with the same random-direction controls; the model's QUICK no-hint accuracy is always reported alongside, because G1 does not check the QUICK format | User decision; decided before any results |
+| 2026-12-09 | §7 body brought in line with the 2026-12-08 row (2,000 bootstrap resamples, 1,000 permutations); "superseded in part" notes added at §§3–6. Wording only, no new decision | Consistency fix; before any results |

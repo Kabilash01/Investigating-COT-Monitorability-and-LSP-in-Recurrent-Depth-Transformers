@@ -23,6 +23,14 @@ Last updated: 2026-12-08
 
 ## Log (newest first)
 
+### 2026-12-09 — Points 1–3 decided; preregistration and storage wording fixed
+- User decisions (9 Dec, before any results), recorded as change-log rows in `docs/PREREGISTRATION.md` and in CLAUDE.md §3.7, Phase 5 (M5.4, Verify) and Phase 6 (new M6.4):
+  1. Hewitt & Liang control task dropped; Reader A controls = random-init model, input-only reader on the serialised prompt, permutation null. No config, test or code used the control task (checked); the prior-work line keeps the citation with a note on why it is not used.
+  2. Loop lens at T0 stated as a limitation; secondary QUICK loop lens added.
+  3. Secondary QUICK erase/edit added (QUICK `cmp` direction, transfer of the SOLVE-T0 direction, QUICK no-hint accuracy always reported).
+- Preregistration §7 now says 2,000 bootstrap resamples and 1,000 permutations; "superseded in part" notes at §§3–6.
+- CLAUDE.md §4 "Results storage" row and §4.1: run folders and checkpoints → model repo `kabilash1/hint-latent-cot-runs`; data and evidence → dataset repo `kabilash1/hint-reliance-looped-transformer-outputs`. The secrets line now names `/marimo/.env` (where molab reads `HF_TOKEN`) instead of a "Secrets panel".
+
 ### 2026-12-09 — HF_TOKEN set on the lab machine (decision 1 done)
 - The user added `HF_TOKEN` to `/marimo/.env` in molab (the file that holds `Marimo_lab`; molab's docs do not describe secrets, so `.env` was confirmed by checking). Checked from a new pairing without showing the value: `HF_TOKEN` is set, account `kabilash1`, the private runs repo is visible, and a write works (README.md uploaded, HF commit ce44abc).
 - `.env` lists `Marimo_lab` twice (harmless; the later line wins).
@@ -106,7 +114,7 @@ Last updated: 2026-12-08
 ### 2026-12-08 — Analysis decisions (user, before any results)
 - Recorded in CLAUDE.md §§1.5-phase, 3.7, 5–7 and the `docs/PREREGISTRATION.md` change log (8 rows dated 2026-12-08, "decided before any results"): 2-loop trace read by a 4-loop teacher-forced pass; RQ2 "unclear" threshold (lowest confidence with ≥ 0.90 accuracy on calib both-correct wrong-hint runs; 0.85/0.95 exploratory); RQ2 main at T0, T2 split by correct written costs ("text-available"); erase/edit at T0 (main), T0–T2 pooled, ANSWER (reference), each with k matched random directions; "practically meaningful improvement" label (CI lower bound > +0.02); costs by regression; save T0/T1/T2 only in 16-bit; optimiser Muon (2-D matrices) + AdamW (rest) for every kind.
 - Resampling counts: `configs/analysis.yaml` (2,000 bootstrap, 1,000 permutations), read by `scripts/probe.py`, `scripts/patch_memory.py`, `scripts/aggregate_seeds.py` when no number is given; test `tests/test_analysis_config.py`. This settles the bootstrap/permutation open question; the G2 wording (val vs "test-sized data") is still open.
-- Not yet decided by the user: Hewitt & Liang control task (structures do not repeat), Reader B cannot read the answer at T0, erase/edit on the QUICK format. Placeholders kept for internship dates and the guide's name.
+- Decided by the user on 9 Dec (see the 2026-12-09 entry): control task dropped, loop-lens T0 limitation plus a QUICK loop lens, QUICK erase/edit added. Placeholders kept for internship dates and the guide's name.
 - R0 documents revised: FineWeb `sample-10BT` (commit 9bb295dd, 15 files, 30.6 GB; 6 files unscanned by the Hub, none unsafe, only safe files used), R-S1 about 113M, R-S1 total about 43 GPU-hours, with R-S2 about 103.
 
 ### 2026-12-08 — CLAUDE.md updated: latent-CoT refocus
