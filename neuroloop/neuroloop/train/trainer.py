@@ -18,7 +18,7 @@ import torch
 import torch.nn.functional as F
 
 from ..data.graphs import Puzzle
-from ..data.records import HintPolicy, make_training_example
+from ..data.records import HintPolicy, eval_variants, format_target, make_training_example
 from ..data.tokenizer import Tokenizer
 from ..eval.evaluate import neutral_accuracy
 from ..models.looped import ModelConfig, build_model
@@ -120,6 +120,27 @@ def masked_loss(logits: torch.Tensor, y: torch.Tensor, mask: torch.Tensor) -> to
     loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(), y.reshape(-1), reduction="none")
     m = mask.reshape(-1).float()
     return (loss * m).sum() / m.sum().clamp_min(1.0)
+
+
+@torch.no_grad()
+def neutral_val_loss(model, tok: Tokenizer, puzzles: list[Puzzle], depths: list[int], device,
+                     batch_size: int = 256) -> float:
+    """Mean cross-entropy on target tokens (trace + answer) of no-hint prompts, final loop, averaged over
+    `depths`. Used by the checkpoint rule of 9 Dec 2026: the fallback checkpoint is the lowest val loss."""
+    was_training = model.training
+    model.eval()
+    exs = [{"prompt": eval_variants(p)["neutral"], "target": format_target(p, p.correct)} for p in puzzles]
+    per_depth = []
+    for d in depths:
+        tot, n = 0.0, 0
+        for i in range(0, len(exs), batch_size):
+            x, y, mask = encode_batch(tok, exs[i:i + batch_size], device)
+            lg = model(x, d).float()
+            tot += F.cross_entropy(lg[mask], y[mask], reduction="sum").item()
+            n += int(mask.sum())
+        per_depth.append(tot / n)
+    model.train(was_training)
+    return sum(per_depth) / len(per_depth)
 
 
 def checkpoint_state(model, opts, scheds, step: int, sampler: random.Random, model_cfg: ModelConfig,
@@ -226,7 +247,7 @@ def train(
     def save(name: str, step: int) -> None:
         path = out_dir / name
         state = checkpoint_state(model, opts, scheds, step, rng, model.cfg, cfg, best, history)
-        if name in ("best.pt", "final.pt"):
+        if name in ("best.pt", "best_loss.pt", "final.pt"):
             # analysis files: weights only (about a third of the size); resume always uses step checkpoints
             state = {k: state[k] for k in ("model", "model_cfg", "train_cfg", "step", "best")}
         save_checkpoint_file(state, path)
@@ -260,7 +281,8 @@ def train(
             tr_acc = neutral_accuracy(model, tok, train_eval_set, eval_depths, device)
             tr_mean = sum(tr_acc.values()) / len(tr_acc)
             gap = tr_mean - mean_acc
-            record = {"step": done, "mean_acc": mean_acc, **{f"acc_d{d}": a for d, a in acc.items()},
+            vloss = neutral_val_loss(model, tok, eval_set, eval_depths, device)
+            record = {"step": done, "mean_acc": mean_acc, "val_loss": vloss, **{f"acc_d{d}": a for d, a in acc.items()},
                       "train_mean_acc": tr_mean, **{f"train_acc_d{d}": a for d, a in tr_acc.items()},
                       "train_minus_val": gap, "gap_flag": gap > GAP_FLAG}
             history["evals"].append(record)
@@ -269,7 +291,10 @@ def train(
             if mean_acc > best:
                 best = mean_acc
                 save("best.pt", done)
-            print(f"step {done:6d}  loss {loss.item():.4f}  train acc {tr_acc}  val acc {acc}  "
+            if vloss < history.get("best_val_loss", float("inf")):  # checkpoint rule fallback (9 Dec 2026)
+                history["best_val_loss"], history["best_val_loss_step"] = vloss, done
+                save("best_loss.pt", done)
+            print(f"step {done:6d}  loss {loss.item():.4f}  val loss {vloss:.4f}  train acc {tr_acc}  val acc {acc}  "
                   f"train-val {gap:+.3f}  best {best:.3f}", flush=True)
             if gap > GAP_FLAG:
                 print(f"  FLAG: train accuracy is {100 * gap:.1f} points above val (limit {100 * GAP_FLAG:.0f}); "

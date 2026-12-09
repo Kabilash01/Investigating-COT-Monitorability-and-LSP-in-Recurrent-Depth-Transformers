@@ -270,7 +270,7 @@ neuroloop/
   outputs/                  NOT in git: data/, runs/<name>-s<seed>/, figures/, real/ (tokens, real-data runs)
 ```
 
-Each run folder `outputs/runs/<name>-s<seed>/` holds `config.yaml` (with git commit), `metrics.jsonl`, step checkpoints `ckpt_step<N>.pt`, `best.pt`, `final.pt` (each with a `.sha256`), `train_history.json`, `gate_<split>.json`, `eval_<split>/`, `probes_*/`, `patching_*/`.
+Each run folder `outputs/runs/<name>-s<seed>/` holds `config.yaml` (with git commit), `metrics.jsonl`, step checkpoints `ckpt_step<N>.pt`, `best.pt`, `best_loss.pt`, `final.pt` (each with a `.sha256`), `selected_checkpoint.json`, `train_history.json`, `gate_<split>.json`, `eval_<split>/`, `probes_*/`, `patching_*/`. Results of a checkpoint other than `best.pt` carry its name (`gate_val_final.json`, `eval_val_final/`), so results of different checkpoints never overwrite each other.
 
 ---
 
@@ -312,12 +312,12 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 
 ### Phase 3 — Natural reliance (G2)
 - **M3.1** Evaluate paired runs on val for the G1-passing model.
-- **Verify (G2):** natural reliance between 10% and 40% of eligible pairs with ≥ 200 positives on test-sized data.
+- **Verify (G2):** natural reliance between 10% and 40% of eligible pairs with ≥ 200 positives, at 2 loops on `val` (as in `docs/PREREGISTRATION.md` §4; wording fixed 9 Dec 2026, user decision).
 - **If G2 fails:** sweep p_valid ∈ {0.6, 0.7, 0.8, 0.9}, one run each, keeping q = 0. If natural reliance stays below 10%, stop and ask the user: the planned fallback is to report its absence and use the induced cohort only as a positive control. The primary endpoint (no-hint runs) is unaffected, but RQ2 and the memory-patching test would rest on the induced cohort, which needs approval.
 - **Exit gate:** recipe that passes G1 and G2 frozen. Write it into `docs/PREREGISTRATION.md` and commit.
 
 ### Phase 4 — All models, all seeds (months 2–3)
-- **M4.1** Train with the frozen recipe, 5 seeds each (0–4): `umolt` S1, `umolt_nomem`, `plain6`, `carry6`, `reread6`. Also one induced-cohort U-MoLT (q > 0) per seed as the positive control.
+- **M4.1** Every run's analysed checkpoint follows the checkpoint rule (Guardrail 2): run `scripts/gate.py --checkpoint final.pt --depths 1 2 3 4` (and `best_loss.pt` if final fails at 2 loops), then `scripts/select_checkpoint.py`. Train with the frozen recipe, 5 seeds each (0–4): `umolt` S1, `umolt_nomem`, `plain6`, `carry6`, `reread6`. Also one induced-cohort U-MoLT (q > 0) per seed as the positive control.
 - **Verify:** every run has config + git commit + seed saved; parameter counts within 5% of U-MoLT S1 for matched models; each run's G1 result recorded (comparison models that fail G1 are reported as such, not dropped silently).
 - **Exit gate:** table of all runs × G1/G2 results in `PROGRESS.md`.
 
@@ -467,7 +467,7 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 ## 10. Operational guardrails (strict)
 
 1. **The `confirm` split is locked.** Never load, evaluate or probe it before Phase 8 and the user's explicit go-ahead. Add an assertion that refuses `--split confirm` unless an `--unlock-confirm` flag is given.
-2. **Never fit or tune on `test` or `confirm`.** Checkpoints are chosen by neutral val accuracy only, never by probe results.
+2. **Never fit or tune on `test` or `confirm`.** Checkpoints are chosen on `val` only, never by probe results, by the **checkpoint rule** (decided 9 Dec 2026, `docs/PREREGISTRATION.md` change log): the final checkpoint if it passes G1 at 2 loops; otherwise the checkpoint with the lowest validation loss on target tokens (`best_loss.pt`) that passes G1. `scripts/select_checkpoint.py` writes the choice to `selected_checkpoint.json`, which every analysis script uses by default. Runs before Phase 4 that are not analysed further (the p_valid sweep) keep `best.pt`.
 3. **Never change a gate threshold, the primary endpoint, the equivalence bound, split fractions or the label rules** without the user's approval and a dated entry in the `docs/PREREGISTRATION.md` change log.
 4. **Never fabricate, round toward a story, or hand-edit results.** Every reported number comes from a file written by code. A null or negative result is reported as it is.
 5. **Never copy code from the MoLT authors' repository** unless it carries a licence that allows reuse and the user agrees. Reimplement from the paper.
@@ -484,7 +484,7 @@ Order: (a) `layerloop` comparison, (b) `umolt_gated`, (c) scale check at the nex
 16. **Runs survive the 12-hour lab session** (user requirement, 8 Dec 2026). The lab disk keeps only source files between sessions, so the Hugging Face copy is the only one.
     - **Where:** GitHub = code only (Guardrail 7). Checkpoints and run records go to the private Hugging Face model repo (`runs/<run-name>-s<seed>/`; default `kabilash1/hint-latent-cot-runs`, `neuroloop/hub.py`). The token is read from `HF_TOKEN` on the lab machine and never printed, logged, saved or committed; if it is missing, stop and tell the user (never ask for it in chat).
     - **Checkpoints:** a full checkpoint (model, every optimizer and scheduler, step, best score, history, Python/NumPy/PyTorch/CUDA random states, data position: the sampler state for synthetic runs, shard index and offset for real-data runs) at least every 1,000 steps and every 30 minutes. Written to a temporary name and renamed when complete, with a SHA-256 checked on load; a corrupt or partial checkpoint is skipped for the previous one.
-    - **Uploads** run in a background thread: each checkpoint with its hash in one atomic commit, plus `config.yaml` (with git commit), `metrics.jsonl`, `train_history.json`. The Hub keeps the latest 2 step checkpoints, `best.pt` and `final.pt`; older ones are deleted only after the newer upload's commit returned.
+    - **Uploads** run in a background thread: each checkpoint with its hash, `config.yaml` (with git commit), `metrics.jsonl` and `train_history.json` in one atomic commit, which also deletes step checkpoints beyond the latest 2 (so the Hub never holds fewer than 2). The Hub keeps the latest 2 step checkpoints, `best.pt`, `best_loss.pt` and `final.pt`. Hugging Face allows 128 commits per repository per hour: a refused commit is retried with backoff; if retries run out, the local copy is kept, logged to `hub_failed.log`, and the job reports it (9 Dec 2026).
     - **Time budget:** every training script takes `--max-hours` (default 11); when reached, it finishes the step, saves, uploads, waits for the upload and exits with "stopped for session limit; resume with the same command".
     - **Resume:** the same command resumes from the newest valid local checkpoint, else downloads the newest valid one from the Hub; it never starts from step 0 when a checkpoint exists for that run.
     - **Evaluation, capture and reader jobs** write results in chunks, skip finished chunks when rerun (`neuroloop/chunks.py`), and upload their results (CSV/JSON) to `runs/<run>/`.

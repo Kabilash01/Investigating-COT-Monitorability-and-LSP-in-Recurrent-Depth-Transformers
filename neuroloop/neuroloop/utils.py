@@ -120,3 +120,24 @@ def analysis_defaults(args) -> None:
     for key in ("n_boot", "n_perm"):
         if getattr(args, key, "absent") is None:
             setattr(args, key, cfg[key])
+
+
+SELECTED_CHECKPOINT = "selected_checkpoint.json"
+
+
+def resolve_checkpoint(run: str | Path, requested: str | None = None) -> tuple[str, str]:
+    """(checkpoint file name, output-folder tag) for an analysis script.
+
+    Checkpoint rule (decided 9 Dec 2026, docs/PREREGISTRATION.md change log): a run's analysed checkpoint is
+    the one named in <run>/selected_checkpoint.json (written by scripts/select_checkpoint.py). Runs without
+    that file (trained before the rule) default to best.pt, as before. The tag is "" for best.pt, so earlier
+    result folders keep their names, and "_<stem>" otherwise (eval_val_final/, gate_val_final.json), so
+    results of different checkpoints never overwrite each other.
+    """
+    run = Path(run)
+    if requested is None:
+        sel = run / SELECTED_CHECKPOINT
+        requested = json.loads(sel.read_text())["checkpoint"] if sel.exists() else "best.pt"
+    if not (run / requested).exists():
+        raise SystemExit(f"{run / requested} does not exist")
+    return requested, "" if requested == "best.pt" else "_" + Path(requested).stem

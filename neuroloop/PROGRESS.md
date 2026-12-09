@@ -24,6 +24,24 @@ Last updated: 2026-12-09
 
 ## Log (newest first)
 
+### 2026-12-09 — User decisions; checkpoint rule changed; G2 wording; parallel probes approved
+- **Answers from the user (9 Dec):**
+  1. Continuing the sweep after the 0.7 model's 4-loop near miss was correct: G1 is judged at 2 loops.
+     - Recorded: `umolt-pv07-s0` (best.pt = step 4,000) fails G1 **at 4 loops only**: both costs exact **0.9495** (min 0.95); all other checks pass at 4 loops.
+     - At 2 loops it passes: neutral 1.000, exact costs 0.976, valid 1.000, equal_hops 1.000, reweighted 0.980, label_swap 0.9995. Loops 1 and 3 also pass.
+     - File: HF `runs/umolt-pv07-s0/gate_val.json`.
+  2. **Checkpoint rule changed** before Phase 4 (dated preregistration entry). The rule: `final.pt` if it passes G1 at 2 loops, else the lowest-validation-loss checkpoint that passes G1.
+     - Applies to every Phase 4 model and to `umolt-s0`, which switches to `final.pt` with G1 re-run at loops 1–4. Its step-7,000 results stay as history.
+     - Sweep models keep their checkpoints.
+     - Code, with tests (`tests/test_checkpoint_rule.py`, `tests/test_train_eval.py`):
+       - the trainer logs `val_loss` (no-hint val sample, target tokens, mean over eval loops) at every evaluation and keeps `best_loss.pt`;
+       - `scripts/select_checkpoint.py` writes `selected_checkpoint.json`;
+       - gate, evaluate, g2_report, probe, patch_memory and fit_monitor take `--checkpoint` (default: the selected checkpoint, else `best.pt`) and add its name to their output files and folders (`gate_val_final.json`, `eval_val_final/`), so nothing of step 7,000 is overwritten.
+     - Limitation: `umolt-s0` was trained before this change, so it has no `best_loss.pt`. If its `final.pt` failed G1, the user would be asked.
+  3. G2 is measured on `val`. CLAUDE.md Phase 3 wording fixed.
+  4. After 0.6: send the four-value table and commit `docs/notes/reliance_options.md`; no pilot.
+  5. Parallel probes approved, before Phase 5. The smoke probes must be rerun and match the old run exactly with the same seeds. The real-data plan is still **not** approved; `pyarrow` and `tokenizers` are not installed.
+
 ### 2026-12-09 — Phase 3 fallback: p_valid sweep — 0.9 done (G1 pass, G2 fail); sweep STOPPED at 0.7 (Hugging Face rate limit)
 - User approval (9 Dec): run 0.9, 0.7, 0.6 one at a time; same recipe, seed 0, q = 0, same checkpoint rule; stop on a G1 failure, a crash, or wall time outside 45 min ± 50%.
 - Job `outputs/lab_evidence/runs/sweep_lab_logs/sweep_job.sh` at commit `f37989e` (hash checked, clean; 205 tests passed on the lab). Logs: `outputs/lab_evidence/runs/sweep_lab_logs/`.

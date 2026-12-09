@@ -38,13 +38,13 @@ from neuroloop.monitor.features import NON_LATENT, TIMEPOINTS, extract, serializ
 from neuroloop.monitor.probes import (bootstrap_auroc, difference_of_deltas_ci, fit_score, paired_delta_ci,
                                       permutation_null, permutation_null_delta, rates_at, verdict)
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import analysis_defaults, check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
+from neuroloop.utils import analysis_defaults, check_confirm_lock, load_config, pick_device, read_jsonl, set_seed, resolve_checkpoint
 
 BASE = ["input", "text", "readout", "quick"]  # the strong non-latent baseline
 
 
-def load_labels(run: Path, split: str) -> list[dict]:
-    rows = read_jsonl(run / f"eval_{split}" / "labels.jsonl")
+def load_labels(run: Path, split: str, tag: str = "") -> list[dict]:
+    rows = read_jsonl(run / f"eval_{split}{tag}" / "labels.jsonl")
     if rows and "wrong_hint_text" not in rows[0]:
         raise SystemExit("labels.jsonl has no generated text: re-run scripts/evaluate.py")
     return rows
@@ -86,6 +86,7 @@ def main() -> None:
     ap.add_argument("--n-perm", type=int, default=None, help="default: configs/analysis.yaml")
     ap.add_argument("--no-randinit", action="store_true", help="skip the random-initialisation control")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--checkpoint", default=None, help="default: the run's selected checkpoint, else best.pt")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--unlock-confirm", action="store_true",
                     help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
@@ -98,7 +99,8 @@ def main() -> None:
     run = Path(args.run)
     cfg = load_config(run / "config.yaml")
     device = pick_device(args.device)
-    model = load_model(run / "best.pt", device)
+    ckpt, ctag = resolve_checkpoint(run, args.checkpoint)
+    model = load_model(run / ckpt, device)
     rand_model = None
     if not args.no_randinit:
         set_seed(10_000 + args.seed)
@@ -109,11 +111,11 @@ def main() -> None:
     for key, split in splits.items():
         for d in read_jsonl(data_dir / f"{split}.jsonl"):
             puzzles[d["family_id"]] = Puzzle.from_dict(d)
-        labels[key] = load_labels(run, split)
+        labels[key] = load_labels(run, split, ctag)
     depths = args.depths or sorted({r["depth"] for r in labels["test"]})
     common = {k: common_eligible(v, depths) for k, v in labels.items()} if args.common_cohort else None
 
-    tag = f"probes_{args.fit_split}_{args.calib_split}_{args.test_split}" + ("_common" if args.common_cohort else "")
+    tag = f"probes_{args.fit_split}_{args.calib_split}_{args.test_split}" + ("_common" if args.common_cohort else "") + ctag
     out_dir = run / tag
     out_dir.mkdir(parents=True, exist_ok=True)
     results, deltas, h2_rows, cohort_info, null_info = [], [], [], {}, {}

@@ -325,8 +325,8 @@ def test_one_commit_per_checkpoint_step_with_its_records(tmp_path):
     names = {Path(f).name for f in hub.list("runs/r-s0")}
     assert {"config.yaml", "metrics.jsonl", "train_history.json", "best.pt", "final.pt"} <= names
     assert len([n for n in names if n.startswith("ckpt_step") and n.endswith(".pt")]) == 2
-    # 12 steps, ckpt_every 4 -> 3 step checkpoints; plus best.pt per improving eval, plus final.pt
-    assert Counting.commits <= 3 + saves + 1
+    # 12 steps, ckpt_every 4 -> 3 step checkpoints; best.pt and best_loss.pt at most once per eval; final.pt
+    assert Counting.commits <= 3 + 2 * saves + 1
 
 
 def test_rate_limit_detector_on_the_real_hub_error_class():

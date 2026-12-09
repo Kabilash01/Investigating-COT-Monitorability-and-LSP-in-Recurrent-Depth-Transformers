@@ -15,7 +15,7 @@ from neuroloop.data.diagnostics import DIAGNOSTICS
 from neuroloop.data.graphs import Puzzle
 from neuroloop.eval.gate import INFORMATIONAL, gate_metrics
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, save_json
+from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, save_json, resolve_checkpoint
 
 
 def main() -> None:
@@ -25,6 +25,7 @@ def main() -> None:
     ap.add_argument("--depths", type=int, nargs="+", default=[2])
     ap.add_argument("--limit", type=int, default=2000)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--checkpoint", default=None, help="default: the run's selected checkpoint, else best.pt")
     ap.add_argument("--unlock-confirm", action="store_true",
                     help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
     args = ap.parse_args()
@@ -33,7 +34,8 @@ def main() -> None:
     run = Path(args.run)
     cfg = load_config(run / "config.yaml")
     device = pick_device(args.device)
-    model = load_model(run / "best.pt", device)
+    ckpt, tag = resolve_checkpoint(run, args.checkpoint)
+    model = load_model(run / ckpt, device)
     data = Path(cfg["data_dir"])
     puzzles = [Puzzle.from_dict(d) for d in read_jsonl(data / f"{args.split}.jsonl")][: args.limit]
     diags = {}
@@ -55,7 +57,7 @@ def main() -> None:
             if k in m:
                 print(f"  inf {k:26s} {m[k]:.3f}")
         print(f"  fewer-hops heuristic on main split: {m['heuristic_main']:.3f}")
-    save_json({"split": args.split, "by_depth": report, "passed": ok}, run / f"gate_{args.split}.json")
+    save_json({"split": args.split, "checkpoint": ckpt, "by_depth": report, "passed": ok}, run / f"gate_{args.split}{tag}.json")
     sys.exit(0 if ok else 1)
 
 

@@ -68,6 +68,9 @@ def test_overfit_tiny_set_and_checkpoint_roundtrip(tmp_path):
     rec = hist["evals"][-1]
     assert rec["train_acc_d2"] == rec["acc_d2"] == 1.0
     assert rec["train_minus_val"] == 0.0 and rec["gap_flag"] is False
+    # checkpoint rule (9 Dec 2026): val loss on target tokens logged; lowest-loss checkpoint kept
+    assert 0 < rec["val_loss"] < 0.5 and hist["best_val_loss"] == min(e["val_loss"] for e in hist["evals"])
+    assert (tmp_path / "best_loss.pt").exists() and (tmp_path / "final.pt").exists()
     outs = greedy_generate(m, TOK, [eval_variants(puzzles[0])["neutral"]], 2)
     assert parse_output(outs[0]).trace_correct(puzzles[0])
     reloaded = load_model(tmp_path / "best.pt")

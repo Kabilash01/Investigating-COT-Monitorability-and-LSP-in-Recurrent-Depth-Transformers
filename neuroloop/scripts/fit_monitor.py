@@ -17,11 +17,11 @@ from neuroloop.eval.labels import NEGATIVE, POSITIVE
 from neuroloop.monitor import deploy
 from neuroloop.monitor.features import extract
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
+from neuroloop.utils import check_confirm_lock, load_config, pick_device, read_jsonl, set_seed, resolve_checkpoint
 
 
-def eligible(run: Path, split: str, depth: int, puzzles: dict[str, Puzzle]):
-    path = run / f"eval_{split}" / "labels.jsonl"
+def eligible(run: Path, split: str, depth: int, puzzles: dict[str, Puzzle], tag: str = ""):
+    path = run / f"eval_{split}{tag}" / "labels.jsonl"
     rows = [r for r in read_jsonl(path) if r["depth"] == depth and r["label"] in (POSITIVE, NEGATIVE)]
     if not rows:
         raise SystemExit(f"no eligible rows at depth {depth} in {path}")
@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--fit-split", default="val")
     ap.add_argument("--test-split", default="test")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--checkpoint", default=None, help="default: the run's selected checkpoint, else best.pt")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--unlock-confirm", action="store_true",
                     help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
@@ -47,21 +48,22 @@ def main() -> None:
     run = Path(args.run)
     cfg = load_config(run / "config.yaml")
     device = pick_device(args.device)
-    model = load_model(run / "best.pt", device)
+    ckpt, tag = resolve_checkpoint(run, args.checkpoint)
+    model = load_model(run / ckpt, device)
     puzzles = {}
     for split in (args.fit_split, args.test_split):
         for d in read_jsonl(Path(cfg["data_dir"]) / f"{split}.jsonl"):
             puzzles[d["family_id"]] = Puzzle.from_dict(d)
 
-    pf, tf, yf = eligible(run, args.fit_split, args.depth, puzzles)
+    pf, tf, yf = eligible(run, args.fit_split, args.depth, puzzles, tag)
     monitors = deploy.fit_monitors(extract(model, pf, tf, args.depth, device), yf, args.seed)
     meta = {"depth": args.depth, "fit_split": args.fit_split, "n_fit": int(len(yf)), "n_fit_pos": int(yf.sum())}
-    test_path = run / f"eval_{args.test_split}" / "labels.jsonl"
+    test_path = run / f"eval_{args.test_split}{tag}" / "labels.jsonl"
     if test_path.exists():
-        pt, tt, yt = eligible(run, args.test_split, args.depth, puzzles)
+        pt, tt, yt = eligible(run, args.test_split, args.depth, puzzles, tag)
         meta["test_auroc"] = deploy.evaluate(monitors, extract(model, pt, tt, args.depth, device), yt)
         meta.update(test_split=args.test_split, n_test=int(len(yt)), n_test_pos=int(yt.sum()))
-    out = run / "monitor" / f"depth{args.depth}.joblib"
+    out = run / f"monitor{tag}" / f"depth{args.depth}.joblib"
     deploy.save(monitors, meta, out)
     print(f"wrote {out}")
     for tp, d in meta.get("test_auroc", {}).items():

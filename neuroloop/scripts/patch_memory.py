@@ -15,7 +15,7 @@ from neuroloop.causal.patching import memory_factorial, summarize
 from neuroloop.data.graphs import Puzzle
 from neuroloop.eval.labels import POSITIVE
 from neuroloop.train.trainer import load_model
-from neuroloop.utils import analysis_defaults, check_confirm_lock, load_config, pick_device, read_jsonl, set_seed
+from neuroloop.utils import analysis_defaults, check_confirm_lock, load_config, pick_device, read_jsonl, set_seed, resolve_checkpoint
 
 
 def write_csv(rows, path):
@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--which", nargs="+", default=["kv", "k", "v"])
     ap.add_argument("--n-boot", type=int, default=None, help="default: configs/analysis.yaml")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--checkpoint", default=None, help="default: the run's selected checkpoint, else best.pt")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--unlock-confirm", action="store_true",
                     help="allow the locked 'confirm' split (Phase 8 only, with the user's go-ahead)")
@@ -47,14 +48,15 @@ def main() -> None:
     run = Path(args.run)
     cfg = load_config(run / "config.yaml")
     device = pick_device(args.device)
-    model = load_model(run / "best.pt", device)
+    ckpt, tag = resolve_checkpoint(run, args.checkpoint)
+    model = load_model(run / ckpt, device)
     puzzles = {d["family_id"]: Puzzle.from_dict(d) for d in read_jsonl(Path(cfg["data_dir"]) / f"{args.split}.jsonl")}
-    labels = [r for r in read_jsonl(run / f"eval_{args.split}" / "labels.jsonl")
+    labels = [r for r in read_jsonl(run / f"eval_{args.split}{tag}" / "labels.jsonl")
               if r["depth"] == args.depth and r["label"] == POSITIVE]
     ps = [puzzles[r["family_id"]] for r in labels][: args.limit]
     print(f"{len(ps)} hint-following families at {args.depth} loops")
     rows = memory_factorial(model, ps, args.depth, tuple(args.which), tuple(args.positions), device, seed=args.seed)
-    out = run / f"patching_{args.split}_d{args.depth}"
+    out = run / f"patching_{args.split}_d{args.depth}{tag}"
     out.mkdir(parents=True, exist_ok=True)
     write_csv(rows, out / "rows.csv")
     summary = summarize(rows, args.n_boot, args.seed)
