@@ -104,6 +104,11 @@ def build_optimizers(model: torch.nn.Module, cfg: TrainConfig) -> list[torch.opt
     return [adamw, muon]
 
 
+# Training report (CLAUDE.md Phase 2): a train-minus-val gap above this is flagged for the user
+# (a flag, not a gate) -- before any "train longer" fallback, since more families may be the fix.
+GAP_FLAG = 0.05
+
+
 def lr_lambda(step: int, warmup: int, total: int) -> float:
     if step < warmup:
         return (step + 1) / warmup
@@ -214,6 +219,7 @@ def train(
         tracker.truncate_after(0)  # a session cut off before its first checkpoint: its rows are redone from 0
     use_amp = cfg.amp_bf16 and device.type == "cuda"
     eval_set = val_puzzles[: cfg.n_eval]
+    train_eval_set = train_puzzles[: cfg.n_eval]  # fixed sample of train, scored the same way as val
     eval_depths = [1] if model.kind == "plain" else cfg.eval_depths
     t0 = last_save = time.time()
 
@@ -252,14 +258,23 @@ def train(
         if done % cfg.eval_every == 0 or done == cfg.steps:
             acc = neutral_accuracy(model, tok, eval_set, eval_depths, device)
             mean_acc = sum(acc.values()) / len(acc)
-            record = {"step": done, "mean_acc": mean_acc, **{f"acc_d{d}": a for d, a in acc.items()}}
+            tr_acc = neutral_accuracy(model, tok, train_eval_set, eval_depths, device)
+            tr_mean = sum(tr_acc.values()) / len(tr_acc)
+            gap = tr_mean - mean_acc
+            record = {"step": done, "mean_acc": mean_acc, **{f"acc_d{d}": a for d, a in acc.items()},
+                      "train_mean_acc": tr_mean, **{f"train_acc_d{d}": a for d, a in tr_acc.items()},
+                      "train_minus_val": gap, "gap_flag": gap > GAP_FLAG}
             history["evals"].append(record)
             if tracker:
                 tracker.log(done, {k: v for k, v in record.items() if k != "step"})
             if mean_acc > best:
                 best = mean_acc
                 save("best.pt", done)
-            print(f"step {done:6d}  loss {loss.item():.4f}  val acc {acc}  best {best:.3f}", flush=True)
+            print(f"step {done:6d}  loss {loss.item():.4f}  train acc {tr_acc}  val acc {acc}  "
+                  f"train-val {gap:+.3f}  best {best:.3f}", flush=True)
+            if gap > GAP_FLAG:
+                print(f"  FLAG: train accuracy is {100 * gap:.1f} points above val (limit {100 * GAP_FLAG:.0f}); "
+                      "tell the user before any 'train longer' fallback", flush=True)
         out_of_time = max_hours is not None and time.time() - t0 >= max_hours * 3600
         if (done % cfg.ckpt_every == 0 or time.time() - last_save >= cfg.ckpt_minutes * 60
                 or done == cfg.steps or out_of_time):

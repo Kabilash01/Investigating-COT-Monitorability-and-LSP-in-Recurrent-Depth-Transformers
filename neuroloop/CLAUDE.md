@@ -306,6 +306,7 @@ Each phase lists milestones (M), what to do, **Verify** checks and an **Exit gat
 - **M2.2** Run `scripts/gate.py` on val at loops 1–4.
 - **Training report:** neutral accuracy on a fixed sample of `train` beside `val` at each evaluation; flag a train-minus-val gap above 5 points (a flag for the user, not a gate).
 - **Verify (G1, at 2 loops, all six required):** neutral route accuracy ≥ 0.95; both costs exact ≥ 0.95; valid format ≥ 0.99; equal_hops accuracy ≥ 0.90; reweighted accuracy ≥ 0.90; route consistency under X/Y swap ≥ 0.95.
+- **Train-vs-val check (user instruction, 9 Dec 2026):** the trainer prints and logs train and val accuracy side by side at every evaluation (`train_acc_d*`, `acc_d*`, `train_minus_val`, `gap_flag` in `metrics.jsonl` / `train_history.json`). If train accuracy is far above val (flag: gap > 5 points), tell the user **before** applying the "longer training" fallback, because the right fix may be more training families.
 - **If G1 fails:** apply fallbacks in this order, one at a time, each as its own logged run, and re-gate: (1) longer training (up to 3×), (2) lr sweep {1e-4, 3e-4, 1e-3}, (3) curriculum on graph size (4–5 nodes first, then 4–8), (4) S2 size, (5) smaller graphs (4–6 nodes) for the whole study. **Never lower a threshold.** If all fail, stop and report to the user with the gate files.
 - **Exit gate:** `gate_val.json` shows PASS at 2 loops; config of the passing recipe frozen and recorded. Commit `phase2: G1 passed`.
 

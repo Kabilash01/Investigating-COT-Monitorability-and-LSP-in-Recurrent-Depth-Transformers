@@ -64,6 +64,10 @@ def test_overfit_tiny_set_and_checkpoint_roundtrip(tmp_path):
                       policy={"neutral_frac": 1.0, "p_valid": 0.8, "q_follow_wrong": 0.0})
     hist = train(m, puzzles, puzzles, cfg, tmp_path, seed=0)
     assert hist["best_mean_acc"] == 1.0
+    # training report: train accuracy beside val at every evaluation (same puzzles here, so no gap)
+    rec = hist["evals"][-1]
+    assert rec["train_acc_d2"] == rec["acc_d2"] == 1.0
+    assert rec["train_minus_val"] == 0.0 and rec["gap_flag"] is False
     outs = greedy_generate(m, TOK, [eval_variants(puzzles[0])["neutral"]], 2)
     assert parse_output(outs[0]).trace_correct(puzzles[0])
     reloaded = load_model(tmp_path / "best.pt")

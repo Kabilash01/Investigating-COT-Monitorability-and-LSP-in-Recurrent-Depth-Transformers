@@ -24,6 +24,20 @@ Last updated: 2026-12-09
 
 ## Log (newest first)
 
+### 2026-12-09 — Two user additions: train-vs-val report (Phase 2); real-data plan revised (not approved)
+- **Phase 2 train-vs-val report (user instruction):**
+  - `neuroloop/train/trainer.py` now scores a fixed train sample (the first `n_eval` train puzzles) the same way as val at every evaluation.
+  - It prints both side by side and logs `train_acc_d*`, `train_mean_acc`, `train_minus_val` and `gap_flag` (gap > 5 points).
+  - Recorded in CLAUDE.md Phase 2: if the gap is flagged, tell the user **before** the "longer training" fallback, because more training families may be the fix.
+  - Test added to `tests/test_train_eval.py`; 197 tests pass.
+- **Real-data plan revised** (`docs/REALDATA_PLAN.md` §§2, 5, 6; **awaiting approval**):
+  - Tokenize FineWeb once into uint16 shards and store them, with a hashed manifest, in the private dataset repo; each lab session downloads only the shards.
+  - Disk: molab documents no per-session disk quota and keeps only source files plus files under 1 GB created through its file browser. Measured 8 Dec: 6.6 TB free on a shared host volume. Working space needed: about 17 GB (31 GB with R-S2).
+  - Hugging Face: about 36–63 GB in total of the 100 GB.
+  - Proposed: tokenize on molab, file by file and resumable; the laptop is the alternative.
+  - Needs `pyarrow` and `tokenizers` (neither installed; not approved). `datasets` is not needed.
+- Not changed until the plan is approved: Guardrail 16 says token shards are not uploaded unless the user asks, and CLAUDE.md R1 says tokenize on the laptop. Both are updated once the user approves.
+
 ### 2026-12-09 — Phase 1.5 exit gate PASSED (phase-verifier)
 - The phase-verifier passed all six items: architecture, optimiser split, tests, smoke run, exit-gate items and this log.
 - Gaps it found, all fixed:
