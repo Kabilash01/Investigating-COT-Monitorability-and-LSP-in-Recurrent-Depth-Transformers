@@ -1,8 +1,8 @@
 # PROGRESS
 
-Current phase: 1.5 — Paper-faithful architecture (not started)
-Current milestone: M1.5.1 (not started); before it: checkpointing and session-limit work (user request, 8 Dec)
-Last updated: 2026-12-08
+Current phase: 1.5 — Paper-faithful architecture (code, tests and smoke done; exit gate awaiting the phase-verifier)
+Current milestone: M1.5.2 done; exit-gate verification next
+Last updated: 2026-12-09
 
 ## Gates
 | Gate | Status | Date | Evidence |
@@ -22,6 +22,44 @@ Last updated: 2026-12-08
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-09 — Phase 1.5: paper-faithful variant and Muon + AdamW (laptop)
+- Paper read in full (pp. 7–14, 26, 31; text extracted from the arXiv v1 PDF with `pdftotext`). Facts and page numbers are in `docs/notes/architecture_deviations.md` (M1.5.2). The paper does not state: RoPE theta, SwiGLU ratio, S-size head counts, biases, the Muon/AdamW split, or Muon's learning rate. Each is marked "our choice"; Muon lr = 1e-3 (PyTorch default).
+- Code (commit `6f29d17`): `arch_variant: paper | simple` in `neuroloop/models/looped.py` and `umolt.py` for every kind:
+  - affine RMSNorm, with QK-norm then RoPE; memory and decoder keys are rotated at source position j;
+  - SwiGLU (hidden 8/3·d rounded up to a multiple of 32); GQA 4:2; no biases; no learned positions.
+  - Sites `k`, `mk`, `dk` are the normalised keys before RoPE.
+  - `simple` stays the dataclass default only so v1.1 checkpoints load.
+- Trainer: `optimizer: muon_adamw` gives [AdamW, Muon]:
+  - Muon takes every 2-D non-embedding matrix; AdamW takes embeddings (= tied head), norm gains and biases, with no weight decay.
+  - `lr_scale` scales both learning rates (G1 fallback).
+  - Resume refuses a checkpoint whose optimiser count differs.
+- All 13 model and smoke configs are set to `paper` + `muon_adamw` (exit-gate item).
+- Tests: 195 passed (laptop, CPU).
+  - Every existing model test now runs on both variants.
+  - New file `tests/test_paper_arch.py` checks:
+    - RoPE shift invariance (function, and every kind's per-loop logits under a position offset);
+    - memory keys at source j (layer recomputed by hand; rotating at t fails);
+    - decoder keys at j;
+    - QK-norm unit RMS per head before the affine scale (tolerance 1e-3 because of eps);
+    - the configs use `paper`;
+    - matched parameter counts within 5%;
+    - the Muon/AdamW split.
+  - The resume test now also runs paper + Muon/AdamW (tolerance 1e-6, two optimiser states saved).
+  - Loop-1 invariance to memory patches and `use_memory: false` identical loops pass on `paper`.
+- Parameters, as printed by the model:
+  - U-MoLT 4,656,832; U-MoLT without memory 4,460,032; plain6, carry6 and reread6 4,459,776 (largest +4.4%).
+  - S-sizes re-tabled in CLAUDE.md §3.3.
+- Smoke pipeline (laptop GPU, NVIDIA GeForce RTX 5060 Laptop GPU, commit `6f29d17`, baseline GPU memory 945 MiB). Files: `outputs/phase15_smoke/timings.json` and `*.log`; run `outputs/runs/smoke-umolt-paper-s0/`, data `outputs/data/smoke_p15/` (new folders; the v1.1 smoke run is untouched).
+  - data: 10.2 s.
+  - train: 85.7 s, 1,850 MiB. Val accuracy at 2 loops: 0.685 at step 500, 0.765 at step 1,000, 0.735 at step 1,500.
+  - gate: exit 1, G1 FAIL as expected for a 1,500-step smoke model (2 loops: neutral 0.716, exact costs 0.075, valid format 1.000).
+  - evaluate: probe_fit 17.0 s, calib 16.6 s, test 17.0 s.
+  - probe: **5,252 s**, 1,104 MiB. Phase 0 took 376 s; most of the slowdown is expected from the 8 Dec counts (1,000 permutations vs 200; 2,000 bootstrap resamples), but not measured separately. The probe stage runs on the CPU: it must be parallelised or chunked before Phase 5 on the lab machine.
+  - patch: 11.9 s; loop-1 control 0.000 [0.0, 0.0].
+  - Every stage exited 0 except the gate.
+- Docs: `docs/notes/architecture_deviations.md` (new); `docs/PREREGISTRATION.md` change-log row 2026-12-09 ("architecture switched to paper-faithful variant before any GPU training; no results seen"); CLAUDE.md §3.3 size table.
+- Open: §5 of the preregistration lists 4.81M (the v1.1 sizes); the change-log row gives the new counts.
 
 ### 2026-12-09 — Points 1–3 decided; preregistration and storage wording fixed
 - User decisions (9 Dec, before any results), recorded as change-log rows in `docs/PREREGISTRATION.md` and in CLAUDE.md §3.7, Phase 5 (M5.4, Verify) and Phase 6 (new M6.4):

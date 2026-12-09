@@ -146,12 +146,14 @@ Stage 9  Viewer + report ── marimo viewer, figures, tables
 - **Variant `simple`** (LayerNorm, learned positions, no QK-norm, GQA or SwiGLU) is kept only as a fallback and for the v1.1 smoke results; it is never mixed with `paper` in one comparison.
 - **Known deviations from the paper, stated in all writing:** no Mixture-of-Experts; no inference speed-ups (single-traversal MoL decoding, decoder skipping — the paper says skipping does not change predictions); our capture/patch hooks only read or swap values; any setting the paper does not state is marked "our choice" in `docs/notes/architecture_deviations.md`. Say "U-MoLT-style (following the paper's S-size configuration)" in all writing.
 
-| Size | d_model | heads | d_ff | L_E + L_D | Params | Use |
+| Size | d_model | heads (query / KV) | d_ff (SwiGLU) | L_E + L_D | Params (U-MoLT, `paper`) | Use |
 |---|---|---|---|---|---|---|
-| S0 | 128 | 4 | 512 | 2 + 2 | ≈ 0.9M | smoke / debugging |
-| **S1** | 256 | 4 | 1024 | 3 + 3 | ≈ 5M | **main study** |
-| S2 | 512 | 8 | 2048 | 4 + 4 | ≈ 27M | scale check (RQ4) |
-| S3 | 768 | 12 | 3072 | 6 + 6 | ≈ 92M | stretch only |
+| S0 | 128 | 4 / 2 | 352 | 2 + 2 | ≈ 0.8M | smoke / debugging |
+| **S1** | 256 | 4 / 2 | 704 | 3 + 3 | ≈ 4.7M | **main study** |
+| S2 | 512 | 8 / 4 | 1376 | 4 + 4 | ≈ 24M | scale check (RQ4) |
+| S3 | 768 | 12 / 6 | 2048 | 6 + 6 | ≈ 82M | stretch only |
+
+(Phase 1.5, 9 Dec 2026: SwiGLU hidden size = 8/3 · d_model rounded up to a multiple of 32, and query:KV heads = 2:1. Both are our choices, listed in `docs/notes/architecture_deviations.md`. The v1.1 `simple` sizes were d_ff = 4 · d_model, ≈ 0.9M / 5.2M / 27M / 92M.)
 
 S1 is the starting size, not a limit. If S1 fails G1 after the earlier fallbacks, move up to S2, then S3 (Phase 2). Whatever size first passes G1 becomes the main size, and every comparison model is matched to it.
 
