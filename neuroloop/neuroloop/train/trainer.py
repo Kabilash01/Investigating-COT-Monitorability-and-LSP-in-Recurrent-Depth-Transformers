@@ -190,7 +190,11 @@ def train(
 
     def save(name: str, step: int) -> None:
         path = out_dir / name
-        save_checkpoint_file(checkpoint_state(model, opts, scheds, step, rng, model.cfg, cfg, best, history), path)
+        state = checkpoint_state(model, opts, scheds, step, rng, model.cfg, cfg, best, history)
+        if name in ("best.pt", "final.pt"):
+            # analysis files: weights only (about a third of the size); resume always uses step checkpoints
+            state = {k: state[k] for k in ("model", "model_cfg", "train_cfg", "step", "best")}
+        save_checkpoint_file(state, path)
         atomic_write_json(out_dir / "train_history.json", {**history, "best_mean_acc": best, "step": step})
         if sync is not None:
             sync.upload(path, checkpoint=True)

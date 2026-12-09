@@ -63,6 +63,7 @@ def main() -> None:
     atomic_write_json(out_dir / "train_history.json", {**history, "n_params": n_params})
     if sync is not None:
         sync.upload(out_dir / "train_history.json", out_dir / "metrics.jsonl", out_dir / "config.yaml")
+        sync.squash()  # deleted checkpoints stop counting against the Hub quota
         sync.close()
 
 

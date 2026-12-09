@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 import torch
-
 from neuroloop.data.graphs import generate_puzzle
 from neuroloop.data.records import format_target
 from neuroloop.data.tokenizer import Tokenizer
@@ -99,7 +98,6 @@ def test_difference_of_deltas_is_zero_when_time_points_match():
     a, b = rng.normal(size=400), rng.normal(size=400) + y
     d, lo, hi = difference_of_deltas_ci(y, b, a, b, a, n_boot=100)
     assert d == 0.0 and lo == 0.0 and hi == 0.0
-
 
 def test_cluster_bootstrap_over_seeds():
     rng = np.random.default_rng(4)

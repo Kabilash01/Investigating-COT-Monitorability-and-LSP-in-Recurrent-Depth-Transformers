@@ -23,6 +23,17 @@ Last updated: 2026-12-08
 
 ## Log (newest first)
 
+### 2026-12-09 — Storage plan and Hugging Face set-up (user decisions)
+- Decision 2: private model repo `kabilash1/hint-latent-cot-runs` created from the laptop (`create_repo`, private confirmed). It did not exist before.
+- Decision 3, storage plan (user: "yes"), recorded in CLAUDE.md Guardrail 16 and §3.7:
+  - `RunSync.squash()` in `neuroloop/hub.py` waits for all uploads, then calls `super_squash_history` on the runs repo; `scripts/train.py` calls it every time a training job exits (finished or stopped for the session limit). Squashing keeps every run's current files and drops history, so deleted checkpoints stop counting (within 36 hours).
+  - `best.pt` and `final.pt` are weights only (model, configs, step, best score); resume uses step checkpoints only. `load_model` works on both.
+  - Hidden-state feature files are not uploaded; they are recomputed from checkpoints. Only reader results go to the Hub.
+  - New tests: weights-only best/final still load and step checkpoints keep the resume state; squash waits for uploads, and the Hugging Face client call is checked with a mock. 123 tests pass (laptop).
+  - Revised estimate with this plan: about 9 GB (synthetic) + about 17 GB (real-data pretraining) + fine-tuning and results, about 30–45 GB in all. Weights-only best/final lower it a little more. To be measured on the first lab run.
+  - Caveat: squashing the whole repo while another job is uploading can make that upload's commit fail; the failure is reported at the end of the job (never silent), and running one training job at a time on the lab machine avoids it.
+- Decision 1 (`HF_TOKEN` on the lab machine): needs the user, in molab's secrets panel; instructions given in chat.
+
 ### 2026-12-08 — Guardrail 16: runs survive the 12-hour lab session (user requirement)
 - User approved `huggingface_hub` for this (already in `requirements.txt`, 2.2.0). Recorded in CLAUDE.md §10 (Guardrail 16), §5 (run-folder contents) and `.claude/agents/experiment-runner.md`.
 - Code (laptop): `neuroloop/train/checkpoint.py` (atomic writes, SHA-256 per checkpoint, verified load, newest-valid search, all random states); `neuroloop/hub.py` (Hugging Face model repo or a local test folder; background upload thread; checkpoint + hash in one atomic commit; keep latest 2 step checkpoints + best + final, delete older only after the newer commit; download-and-verify for resume; stops if `HF_TOKEN` is missing); `neuroloop/chunks.py` (restartable chunked jobs); `neuroloop/train/trainer.py` (checkpoint every 1,000 steps and 30 minutes, `max_hours`, automatic resume, optimizer and scheduler lists ready for Muon + AdamW, history kept in the checkpoint); `neuroloop/tracking.py` (resumed runs keep their first config and record each restart's commit; metrics rows after the resume point are dropped); `scripts/train.py` (`--max-hours` default 11, `--hub-repo`, `--no-hub` for laptop smoke runs; `--resume` removed: the same command resumes; refuses to write into a finished or older-format run folder); `neuroloop/eval/evaluate.py` + `scripts/evaluate.py` (rows in chunks of 2,000 families, finished chunks skipped, results uploaded; summary computed from rows, checked identical to the old code on the smoke model and 300 val puzzles).

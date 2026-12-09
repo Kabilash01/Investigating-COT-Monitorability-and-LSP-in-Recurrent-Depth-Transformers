@@ -55,6 +55,10 @@ class FolderBackend:
         for r in remotes:
             (self.root / r).unlink(missing_ok=True)
 
+    def squash(self, message: str) -> None:
+        """A folder has no history, so there is nothing to free; counted so tests can see the call."""
+        self.squashes = getattr(self, "squashes", 0) + 1
+
 
 class HFBackend:
     """The private Hugging Face model repo; one `create_commit` per `put` or `delete`."""
@@ -91,6 +95,12 @@ class HFBackend:
 
         ops = [CommitOperationDelete(path_in_repo=r) for r in remotes]
         self.api.create_commit(repo_id=self.repo_id, repo_type="model", operations=ops, commit_message=message)
+
+    def squash(self, message: str) -> None:
+        """Compress the repo's git history to one commit: files deleted earlier (old checkpoints) stop
+        counting against the 100 GB private quota (within 36 hours, per the Hub docs). The current files
+        of every run are kept; only history is lost."""
+        self.api.super_squash_history(repo_id=self.repo_id, repo_type="model", commit_message=message)
 
 
 class RunSync:
@@ -155,6 +165,11 @@ class RunSync:
         self._q.join()
         if self.errors:
             raise RuntimeError(f"{len(self.errors)} upload(s) to {self.prefix} failed: {self.errors[-1]}")
+
+    def squash(self) -> None:
+        """After a run exits (finished or stopped for the session limit): wait for its uploads, then squash."""
+        self.wait()
+        self.backend.squash(f"{self.prefix}: squash history (free storage of deleted checkpoints)")
 
     def close(self) -> None:
         self.wait()

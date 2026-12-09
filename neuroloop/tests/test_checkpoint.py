@@ -180,3 +180,29 @@ def test_rng_state_restores_after_loading_onto_the_gpu(tmp_path):
     ckpt = load_checkpoint_file(tmp_path / "ckpt_step0000001.pt", map_location="cuda")
     restore_rng(ckpt["rng"], random.Random(0))
     assert torch.equal(torch.rand(3), expected)
+
+
+def test_best_and_final_are_weights_only_and_loadable(tmp_path):
+    from neuroloop.train.trainer import load_model
+
+    run(tmp_path / "r")
+    for name in ("best.pt", "final.pt"):
+        ckpt = load_checkpoint_file(tmp_path / "r" / name)
+        assert "optimizers" not in ckpt and "rng" not in ckpt and "model" in ckpt
+        load_model(tmp_path / "r" / name)
+    step = latest_valid(tmp_path / "r")[0]
+    assert "optimizers" in step and "rng" in step  # resume state lives in the step checkpoints
+
+
+def test_squash_waits_for_uploads_then_squashes(tmp_path, monkeypatch):
+    hub = FolderBackend(tmp_path / "hub")
+    sync = RunSync(hub, "r-s0")
+    save_checkpoint_file({"step": 1}, tmp_path / "ckpt_step0000001.pt")
+    sync.upload(tmp_path / "ckpt_step0000001.pt", checkpoint=True)
+    sync.squash()
+    sync.close()
+    assert hub.squashes == 1 and any(f.endswith("ckpt_step0000001.pt") for f in hub.list("runs/r-s0"))
+    monkeypatch.setenv("HF_TOKEN", "fake-value-for-tests-only")
+    api = MagicMock()
+    HFBackend("someone/repo", api=api).squash("m")
+    api.super_squash_history.assert_called_once_with(repo_id="someone/repo", repo_type="model", commit_message="m")
