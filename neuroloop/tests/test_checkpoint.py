@@ -1,6 +1,7 @@
 """Guardrail 16: runs survive a cut-off session. Laptop CPU only; never uses a real Hugging Face token."""
 
 import json
+from dataclasses import replace
 import shutil
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -27,18 +28,25 @@ CFG = TrainConfig(steps=12, batch_size=8, lr=1e-3, warmup=2, train_depths=[1, 2]
 ATOL = 1e-6
 
 
-def fresh_model(init_seed: int = 0):
+# (model variant, optimiser): the v1.1 setup and the Phase 1.5 setup (two optimisers to save and restore).
+SETUPS = {"simple-adamw": ({}, "adamw"),
+          "paper-muon": ({"arch_variant": "paper", "n_heads": 4, "n_kv_heads": 2}, "muon_adamw")}
+
+
+def fresh_model(init_seed: int = 0, setup: str = "simple-adamw"):
     """A new process builds a new model; a different init seed proves the checkpoint, not luck, restores it."""
     torch.manual_seed(init_seed)
-    return build_model(ModelConfig(kind="umolt", vocab_size=TOK.vocab_size, d_model=32, n_heads=2, d_ff=64,
-                                   n_blocks=1, n_dec_blocks=1, max_len=160))
+    kw = dict(kind="umolt", vocab_size=TOK.vocab_size, d_model=32, n_heads=2, d_ff=64, n_blocks=1,
+              n_dec_blocks=1, max_len=160)
+    return build_model(ModelConfig(**{**kw, **SETUPS[setup][0]}))
 
 
-def run(out: Path, init_seed=0, max_hours=None, sync=None, process_seed=0):
+def run(out: Path, init_seed=0, max_hours=None, sync=None, process_seed=0, setup="simple-adamw"):
     set_seed(process_seed)  # a restarted process starts with fresh global random states
-    model = fresh_model(init_seed)
+    model = fresh_model(init_seed, setup)
     tracker = Tracker(out, {"name": "t"})
-    hist = train(model, PUZZLES, PUZZLES, CFG, out, seed=0, tracker=tracker, max_hours=max_hours, sync=sync)
+    cfg = replace(CFG, optimizer=SETUPS[setup][1])
+    hist = train(model, PUZZLES, PUZZLES, cfg, out, seed=0, tracker=tracker, max_hours=max_hours, sync=sync)
     tracker.close()
     return model, hist
 
@@ -52,13 +60,15 @@ def losses(out: Path):
     return [(r["step"], r["loss"]) for r in rows if "loss" in r]
 
 
-def test_interrupted_run_matches_uninterrupted(tmp_path, capsys):
-    full, _ = run(tmp_path / "full")
+@pytest.mark.parametrize("setup", list(SETUPS))
+def test_interrupted_run_matches_uninterrupted(tmp_path, capsys, setup):
+    full, _ = run(tmp_path / "full", setup=setup)
     # session limit hit after the first step: save, exit cleanly, then the same command resumes
-    _, hist = run(tmp_path / "cut", max_hours=0.0)
+    _, hist = run(tmp_path / "cut", max_hours=0.0, setup=setup)
     assert hist["stopped_for_session_limit"] and "stopped for session limit" in capsys.readouterr().out
-    assert latest_valid(tmp_path / "cut")[0]["step"] == 1
-    resumed, hist2 = run(tmp_path / "cut", init_seed=123, process_seed=7)
+    ckpt = latest_valid(tmp_path / "cut")[0]
+    assert ckpt["step"] == 1 and len(ckpt["optimizers"]) == (2 if setup == "paper-muon" else 1)
+    resumed, hist2 = run(tmp_path / "cut", init_seed=123, process_seed=7, setup=setup)
     assert not hist2["stopped_for_session_limit"]
     assert (flat(full) - flat(resumed)).abs().max().item() <= ATOL
     a, b = losses(tmp_path / "full"), losses(tmp_path / "cut")

@@ -7,6 +7,15 @@ from neuroloop.models.umolt import UMoLT
 TINY = dict(vocab_size=50, d_model=32, n_heads=4, d_ff=64, n_blocks=2, n_dec_blocks=2, max_len=40)
 
 
+@pytest.fixture(autouse=True, params=["simple", "paper"])
+def variant(request, monkeypatch):
+    """Every test in this module runs on both architecture variants (Phase 1.5)."""
+    monkeypatch.setitem(TINY, "arch_variant", request.param)
+    if request.param == "paper":
+        monkeypatch.setitem(TINY, "n_kv_heads", 2)  # GQA: 2 query heads per key/value head
+    return request.param
+
+
 def tiny(**kw) -> UMoLT:
     torch.manual_seed(0)
     return build_model(ModelConfig(kind="umolt", **{**TINY, **kw})).double().eval()
@@ -106,8 +115,11 @@ def test_loop_forcing_gradients_reach_memory_and_decoder():
     m = tiny().train()
     loss = sum(l.sum() for l in m.forward_loops(torch.randint(0, 50, (2, 10)), 2))
     loss.backward()
-    assert m.encoder.blocks[0].attn.mem.weight.grad.abs().sum() > 0
-    assert m.decoder[0].attn.kv.weight.grad.abs().sum() > 0
+    enc, dec = m.encoder.blocks[0].attn, m.decoder[0].attn
+    mem = enc.mem if enc.mem is not None else enc.mem_k
+    kv = dec.kv if dec.kv is not None else dec.k
+    assert mem.weight.grad.abs().sum() > 0
+    assert kv.weight.grad.abs().sum() > 0
     assert m.encoder.loop_norm.weight.grad.abs().sum() > 0
 
 
@@ -122,7 +134,7 @@ def test_parameter_count_independent_of_depth():
 def test_no_memory_ablation_makes_every_loop_identical():
     """use_memory=False removes the only cross-loop channel: all loops must agree exactly."""
     m = tiny(use_memory=False)
-    assert m.encoder.blocks[0].attn.mem is None
+    assert not m.encoder.blocks[0].attn.has_memory
     x = torch.randint(0, 50, (2, 12))
     with torch.no_grad():
         loops = m.forward_loops(x, 3)

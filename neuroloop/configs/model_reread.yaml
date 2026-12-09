@@ -7,10 +7,13 @@ model:
   kind: reread
   d_model: 256
   n_heads: 4
-  d_ff: 1024
+  n_kv_heads: 2
+  d_ff: 704
   n_blocks: 2
   max_len: 160
   dropout: 0.0
+  arch_variant: paper
+  rope_theta: 10000.0
 train:
   steps: 20000
   batch_size: 64
@@ -18,6 +21,9 @@ train:
   weight_decay: 0.1
   warmup: 200
   grad_clip: 1.0
+  optimizer: muon_adamw
+  muon_lr: 0.001
+  lr_scale: 1.0
   train_depths:
   - 1
   - 2

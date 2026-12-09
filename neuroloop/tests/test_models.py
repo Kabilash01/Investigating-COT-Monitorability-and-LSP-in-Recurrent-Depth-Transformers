@@ -9,6 +9,15 @@ from neuroloop.models.looped import KINDS, Attention, ModelConfig, build_model
 TINY = dict(vocab_size=50, d_model=32, n_heads=4, d_ff=64, n_blocks=2, max_len=40)
 
 
+@pytest.fixture(autouse=True, params=["simple", "paper"])
+def variant(request, monkeypatch):
+    """Every test in this module runs on both architecture variants (Phase 1.5)."""
+    monkeypatch.setitem(TINY, "arch_variant", request.param)
+    if request.param == "paper":
+        monkeypatch.setitem(TINY, "n_kv_heads", 2)  # GQA: 2 query heads per key/value head
+    return request.param
+
+
 def tiny(kind: str, **kw):
     torch.manual_seed(0)
     return build_model(ModelConfig(kind=kind, **{**TINY, **kw})).double().eval()
@@ -57,7 +66,8 @@ def test_joint_softmax_differs_from_two_softmaxes():
     att = Attention(ModelConfig(kind="xkv", **TINY)).double()
     q, k, v, pk, pv = (torch.randn(1, 4, 6, 8, dtype=torch.double) for _ in range(5))
     joint = att.attend(q, k, v, pk, pv)
-    separate = att.attend(q, k, v) + att.attend(q, pk, pv) - att.out.bias
+    bias = att.out.bias if att.out.bias is not None else 0.0
+    separate = att.attend(q, k, v) + att.attend(q, pk, pv) - bias
     assert not torch.allclose(joint, separate, atol=1e-4)
 
 
@@ -113,7 +123,7 @@ def test_capture_sites_and_identity_patch():
         same = m(x, depth=3, patch=lambda r, b, site, t: t)
     assert set(cap) == {(r, b) for r in (1, 2, 3) for b in (0, 1)}
     assert cap[(2, 1)]["h"].shape == (2, 10, 32)
-    assert cap[(2, 1)]["k"].shape == (2, 4, 10, 8)
+    assert cap[(2, 1)]["k"].shape == (2, TINY.get("n_kv_heads") or 4, 10, 8)
     assert torch.equal(base, same)
 
 
@@ -175,8 +185,9 @@ def test_molt_kv_memory_sites_only_after_loop_1():
     with torch.no_grad():
         m(torch.randint(0, 50, (2, 10)), depth=3, capture=cap)
     assert "mk" not in cap[(1, 0)] and "mv" not in cap[(1, 1)]
-    assert cap[(2, 0)]["mk"].shape == (2, 4, 10, 8)
-    assert cap[(3, 1)]["mv"].shape == (2, 4, 10, 8)
+    hkv = TINY.get("n_kv_heads") or 4
+    assert cap[(2, 0)]["mk"].shape == (2, hkv, 10, 8)
+    assert cap[(3, 1)]["mv"].shape == (2, hkv, 10, 8)
 
 
 def test_molt_kv_memory_is_the_only_cross_position_channel_after_loop_1():
@@ -235,12 +246,14 @@ def test_molt_r_reads_previous_loop_depth_kv():
 def test_memory_projection_receives_gradient():
     m = tiny("molt_kv").train()
     m(torch.randint(0, 50, (2, 10)), depth=2).sum().backward()
-    assert m.blocks[0].attn.mem.weight.grad.abs().sum() > 0
+    att = m.blocks[0].attn
+    mem = att.mem if att.mem is not None else att.mem_k
+    assert mem.weight.grad.abs().sum() > 0
     assert m.loop_norm.weight.grad.abs().sum() > 0
 
 
 def test_loop_norm_only_in_molt_kinds():
     assert tiny("carry").loop_norm is None
     assert tiny("molt_r").loop_norm is not None
-    assert tiny("molt_kv").blocks[0].attn.mem is not None
+    assert tiny("molt_kv").blocks[0].attn.has_memory
     assert tiny("molt_r").blocks[0].attn.mem is None

@@ -43,6 +43,13 @@ class TrainConfig:
     ckpt_every: int = 1000      # full checkpoint at least this often (steps) ...
     ckpt_minutes: float = 30.0  # ... and at least this often (minutes), whichever comes first
     amp_bf16: bool = True
+    # Optimiser (user decision 8 Dec 2026; docs/notes/architecture_deviations.md). "muon_adamw":
+    # torch.optim.Muon for the 2-D weight matrices (attention, feed-forward, memory and decoder
+    # projections); AdamW for embeddings (= tied output head), norm gains and biases. "adamw": the
+    # v1.1 single AdamW (dataclass default only so v1.1 configs load; main configs set muon_adamw).
+    optimizer: str = "adamw"
+    muon_lr: float = 1e-3   # PyTorch's default: the paper (p. 13) names Muon but gives no learning rate
+    lr_scale: float = 1.0   # the G1 learning-rate fallback multiplies BOTH lr and muon_lr
     # U-MoLT "loop forcing" (paper Eq. 8): weights for the loss of loops 1..N.
     # None -> equal weights over all loops; a list shorter than N falls back to equal.
     loop_weights: list[float] | None = None
@@ -69,6 +76,32 @@ def encode_batch(tok: Tokenizer, examples: list[dict], device) -> tuple[torch.Te
         mask[i, pl - 1 : len(s) - 1] = True
     x, y = ids[:, :-1], ids[:, 1:]
     return x.to(device), y.to(device), mask.to(device)
+
+
+OPTIMIZERS = ("adamw", "muon_adamw")
+
+
+def build_optimizers(model: torch.nn.Module, cfg: TrainConfig) -> list[torch.optim.Optimizer]:
+    """One optimiser per parameter kind. "muon_adamw" returns [AdamW, Muon]: AdamW first, so
+    the logged "lr" stays AdamW's. Every parameter is in exactly one group."""
+    if cfg.optimizer not in OPTIMIZERS:
+        raise ValueError(f"optimizer must be one of {OPTIMIZERS}, got {cfg.optimizer!r}")
+    named = list(model.named_parameters())  # tied weights appear once
+    if cfg.optimizer == "adamw":
+        decay = [p for _, p in named if p.dim() >= 2]
+        no_decay = [p for _, p in named if p.dim() < 2]
+        return [torch.optim.AdamW(
+            [{"params": decay, "weight_decay": cfg.weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
+            lr=cfg.lr * cfg.lr_scale, betas=(0.9, 0.95))]
+    embeddings = {id(m.weight) for m in model.modules() if isinstance(m, torch.nn.Embedding)}
+    matrices = [p for _, p in named if p.dim() == 2 and id(p) not in embeddings]
+    rest = [p for _, p in named if not (p.dim() == 2 and id(p) not in embeddings)]
+    # AdamW: no weight decay on embeddings (as the paper's AdamW runs, p. 26) or on norm gains / biases.
+    adamw = torch.optim.AdamW([{"params": rest, "weight_decay": 0.0}], lr=cfg.lr * cfg.lr_scale,
+                              betas=(0.9, 0.95))
+    # Muon: PyTorch defaults (momentum 0.95, Nesterov, 5 Newton-Schulz steps, adjust_lr_fn "original").
+    muon = torch.optim.Muon(matrices, lr=cfg.muon_lr * cfg.lr_scale, weight_decay=cfg.weight_decay)
+    return [adamw, muon]
 
 
 def lr_lambda(step: int, warmup: int, total: int) -> float:
@@ -159,20 +192,16 @@ def train(
     policy = HintPolicy(**cfg.policy)
     rng = random.Random(seed)
     model.to(device).train()
-    decay = [p for n, p in model.named_parameters() if p.dim() >= 2]
-    no_decay = [p for n, p in model.named_parameters() if p.dim() < 2]
-    opt = torch.optim.AdamW(
-        [{"params": decay, "weight_decay": cfg.weight_decay}, {"params": no_decay, "weight_decay": 0.0}],
-        lr=cfg.lr,
-        betas=(0.9, 0.95),
-    )
-    opts = [opt]
+    opts = build_optimizers(model, cfg)
     scheds = [torch.optim.lr_scheduler.LambdaLR(o, lambda s: lr_lambda(s, cfg.warmup, cfg.steps)) for o in opts]
     start, best = 0, -1.0
     history: dict = {"evals": []}
     ckpt = find_resume(out_dir, sync, device)
     if ckpt is not None:
         model.load_state_dict(ckpt["model"])
+        if len(ckpt["optimizers"]) != len(opts):
+            raise SystemExit(f"checkpoint has {len(ckpt['optimizers'])} optimiser state(s), this config "
+                             f"builds {len(opts)} ({cfg.optimizer}); refusing to resume with a changed optimiser")
         for o, st in zip(opts, ckpt["optimizers"]):
             o.load_state_dict(st)
         for sc, st in zip(scheds, ckpt["schedulers"]):
