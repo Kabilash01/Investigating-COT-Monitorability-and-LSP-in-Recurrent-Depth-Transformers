@@ -131,7 +131,9 @@ training), where the model solves only 59.7% of puzzles. There, **59 of 1,194 el
 hint / 0.624 correct hint / 0.570 wrong hint). On the standard val puzzles it solves, the same model
 gave 0 of 5,971 (`outputs/lab_evidence/runs/umolt-pv09-s0/g2_val.json`).
 
-So hint-following appears where the model cannot solve the puzzle, which is what (c) builds on. This
+So hint-following appears where the model cannot solve the puzzle, which is what (c) builds on. The main model's selected checkpoint (`umolt-s0` `final.pt`, p_valid 0.8, 10 Dec 2026) shows the
+same pattern: 0 / 5,972 on val, but **49 / 1,183 (4.1%, CI 3.1–5.3%)** on `unseen_weights`, where it
+solves 59.3% (`outputs/lab_evidence/runs/umolt-s0/g2_val_final.json`). This
 is **one seed**, one p_valid value and a diagnostic set, not a test, and 4.9% is still below the
 10% G2 floor.
 

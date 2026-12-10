@@ -24,6 +24,17 @@ Last updated: 2026-12-09
 
 ## Log (newest first)
 
+### 2026-12-10 — G2 on the main model's selected checkpoint (`final.pt`): FAIL, 0 positives
+- Job `lab_scripts/g2final_job.sh` (`/marimo/p3`, commit `20bd7d7`): paired evaluation on val and the 6 diagnostic sets at loops 1–4, then `scripts/g2_report.py`.
+  - Evidence: `outputs/lab_evidence/runs/umolt-s0/g2_val_final.json` and `lab_logs_g2_final/` (same on HF). The step-7,000 `g2_val.json` is kept.
+- **2 loops, val:** 0 positives / 5,972 eligible; reliance 0.000, CI [0.000, 0.000]; answer change 0.000; accuracy no hint / correct / wrong hint 1.000 / 1.000 / 1.000. **G2 FAIL.**
+  - Loops 1, 3 and 4: 0 / 5,972 each.
+  - Hop pattern: fewer 0 / 1,966, equal 0 / 2,044, more 0 / 1,962.
+- **Diagnostics (2 loops):**
+  - reweighted 2 / 1,995; equal_hops, more_hops, label_swap and node_permuted 0.
+  - **unseen_weights 49 / 1,183 = 4.1%, CI [3.1, 5.3]%.** Answer change 0.033; accuracy no hint / correct / wrong hint 0.593 / 0.620 / 0.574. Step 7,000 gave 4 / 1,409 (0.3%).
+  - The final checkpoint solves fewer unseen-weight puzzles and follows the hint more on them: the same pattern as the p_valid 0.9 run (one seed each; not a test).
+
 ### 2026-12-10 — Checkpoint rule applied to the main model: `final.pt` passes G1 at loops 1–4 and is selected
 - New molab session; git, data and checkpoints were deleted overnight, as expected.
 - Job `outputs/lab_evidence/runs/umolt-s0/lab_scripts/p3_job.sh`, new folder `/marimo/p3` (the old folder untouched):
