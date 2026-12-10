@@ -27,3 +27,9 @@ Consequences:
 - **Phase 5 (user instruction, 9 Dec 2026):** the latent cost readers (Reader A cost regressions)
   are also reported on `unseen_weights`, next to the in-range results. This shows whether the
   latent cost stays in range when the written costs are wrong.
+- **Update 10 Dec 2026 (checkpoint rule):** the analysed checkpoint of `umolt-s0` is now `final.pt`
+  (step 20,000). It generalises **worse** to unseen weights than step 7,000: route accuracy
+  0.6045 / 0.5925 / 0.602 / 0.605 at loops 1 / 2 / 3 / 4 (2 loops: 0.5925 vs 0.706), exact costs still
+  0.000 (`outputs/lab_evidence/runs/umolt-s0/gate_val_final.json`). In-range G1 is higher (2 loops:
+  exact costs 0.9985 vs 0.991). Longer training fits the training weight range more tightly. The
+  Phase 5 `unseen_weights` reader results use `final.pt`.

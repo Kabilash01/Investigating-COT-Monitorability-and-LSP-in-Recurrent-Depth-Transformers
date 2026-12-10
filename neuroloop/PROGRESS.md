@@ -1,7 +1,7 @@
 # PROGRESS
 
 Current phase: 3 — Natural reliance (G2): **G2 FAILED at every p_valid** (sweep finished); option (a)/(b)/(c) awaits the user and guide
-Current milestone: M3.1 fallback done. Next session: re-run G1 on `umolt-s0` `final.pt` (checkpoint rule), stopped tonight at the user's request
+Current milestone: M3.1 fallback done; `umolt-s0` analysed checkpoint = `final.pt` (G1 PASS at loops 1–4, 10 Dec). Waiting for the user and guide to choose option (a)/(b)/(c)
 Last updated: 2026-12-09
 
 ## Gates
@@ -23,6 +23,27 @@ Last updated: 2026-12-09
 | molab notebook | training and inference | NVIDIA RTX PRO 6000 Blackwell Server Edition, 96 GB, driver 595.71.05, CUDA 13.2; 20 CPUs | Python 3.13.11, torch 2.11.0+cu130 (preinstalled), numpy 2.4.6 (molab pins numpy < 2.5, so the package is installed with `--no-deps` on top of molab's packages) |
 
 ## Log (newest first)
+
+### 2026-12-10 — Checkpoint rule applied to the main model: `final.pt` passes G1 at loops 1–4 and is selected
+- New molab session; git, data and checkpoints were deleted overnight, as expected.
+- Job `outputs/lab_evidence/runs/umolt-s0/lab_scripts/p3_job.sh`, new folder `/marimo/p3` (the old folder untouched):
+  - fresh clone at `20bd7d7` (hash checked, clean); 217 tests passed on the lab;
+  - data regenerated and **matching the laptop manifest file by file**, confirm SHA-256 matching (only hashed);
+  - `final.pt` downloaded from HF, SHA-256 `dfa2e4a3…` verified.
+- **G1 on `final.pt` (step 20,000): PASS at loops 1, 2, 3 and 4.**
+
+  | loops | neutral | exact costs | valid | equal_hops | reweighted | label_swap |
+  |---|---|---|---|---|---|---|
+  | 1 | 1.000 | 0.9985 | 1.000 | 1.000 | 0.998 | 1.000 |
+  | 2 | 1.000 | 0.9985 | 1.000 | 1.000 | 0.9975 | 1.000 |
+  | 3 | 1.000 | 0.998 | 1.000 | 1.000 | 0.996 | 1.000 |
+  | 4 | 1.000 | 0.9985 | 1.000 | 1.000 | 0.997 | 1.000 |
+
+- `scripts/select_checkpoint.py` selected `final.pt` (`selected_checkpoint.json`). Every analysis script now uses it by default for `umolt-s0`; outputs carry `_final`.
+- The step-7,000 results (`gate_val.json`, `eval_val/`, `g2_val.json`) stay as recorded history.
+- unseen_weights is lower than at step 7,000: 0.5925 vs 0.706 at 2 loops; exact costs 0.000. Added to `docs/notes/limitations.md`.
+- G2 has not been re-run on `final.pt`; that was not asked. Evidence: `outputs/lab_evidence/runs/umolt-s0/{gate_val_final.json, selected_checkpoint.json, lab_logs_final_gate/}` (same on HF).
+- Next: the user and guide choose option (a)/(b)/(c) (`docs/notes/reliance_options.md`). No pilot run; Phase 4 not started.
 
 ### 2026-12-09 — p_valid sweep finished: no value passes G2; main-model final-checkpoint G1 postponed
 - Job `sweep2_job.sh` at commit `f1495d3` (uploader fix; hash checked; tests passed on the lab).
